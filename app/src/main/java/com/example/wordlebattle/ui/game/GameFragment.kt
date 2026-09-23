@@ -26,6 +26,15 @@ class GameFragment : Fragment() {
 
     private val viewModel: GameViewModel by viewModels()
 
+    /**
+     * Số lượng guess đã được render (bao gồm cả các hàng đã flip).
+     * Dùng để phân biệt:
+     *   - Lần đầu collector nhận snapshot hiện tại (restore sau recreate) → không flip
+     *   - Guess mới xuất hiện (size tăng thêm 1) → flip
+     * Khởi tạo bằng -1 để lần nhận đầu tiên luôn là snapshot, không bao giờ flip.
+     */
+    private var lastRenderedGuessCount = -1
+
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -119,26 +128,92 @@ class GameFragment : Fragment() {
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+
+                // ── myGuesses: nguồn chính điều khiển flip vs snapshot restore ──
                 launch {
                     viewModel.myGuesses.collect { guesses ->
-                        binding.boardPlayer.updateBoard(guesses, viewModel.currentInput.value, guesses.size)
+                        val newCount = guesses.size
+
+                        when {
+                            // ① Lần nhận đầu tiên (lastRenderedGuessCount == -1):
+                            //    Đây là snapshot hiện tại (có thể sau recreate).
+                            //    Render ngay, KHÔNG flip — tránh replay animation các guess cũ.
+                            lastRenderedGuessCount == -1 -> {
+                                lastRenderedGuessCount = newCount
+                                binding.boardPlayer.updateBoard(
+                                    guesses,
+                                    viewModel.currentInput.value,
+                                    newCount
+                                )
+                            }
+
+                            // ② Guess mới được thêm (tăng đúng 1):
+                            //    Chạy flip reveal cho hàng vừa submit.
+                            newCount == lastRenderedGuessCount + 1 -> {
+                                val rowIndex = lastRenderedGuessCount
+                                val newGuess = guesses[rowIndex]
+
+                                // Cập nhật counter trước khi flip để collector currentInput
+                                // biết row nào đang được reveal (boardPlayer.revealingRows)
+                                lastRenderedGuessCount = newCount
+
+                                binding.boardPlayer.revealRow(
+                                    rowIndex = rowIndex,
+                                    guess    = newGuess
+                                ) {
+                                    // onDone: chạy trên Main thread sau khi cả 5 tile xong.
+                                    // Đồng bộ board về trạng thái cuối (empty input, row tiếp theo).
+                                    val binding = _binding ?: return@revealRow
+                                    binding.boardPlayer.updateBoard(
+                                        guesses,
+                                        viewModel.currentInput.value,
+                                        newCount
+                                    )
+                                }
+                            }
+
+                            // ③ Trường hợp hiếm: delta > 1 (ví dụ rematch reset về 0 rồi
+                            //    tăng nhanh). Render trực tiếp không flip.
+                            else -> {
+                                lastRenderedGuessCount = newCount
+                                binding.boardPlayer.updateBoard(
+                                    guesses,
+                                    viewModel.currentInput.value,
+                                    newCount
+                                )
+                            }
+                        }
                     }
                 }
+
+                // ── currentInput: cập nhật hàng đang nhập ──
+                // BoardView.updateBoard() tự bỏ qua các row đang flip (revealingRows),
+                // nên collector này không cần logic đặc biệt.
                 launch {
                     viewModel.currentInput.collect { input ->
-                        binding.boardPlayer.updateBoard(viewModel.myGuesses.value, input, viewModel.myGuesses.value.size)
+                        binding.boardPlayer.updateBoard(
+                            viewModel.myGuesses.value,
+                            input,
+                            viewModel.myGuesses.value.size
+                        )
                     }
                 }
+
+                // ── oppGuesses: board đối thủ (không flip, chỉ update trực tiếp) ──
                 launch {
                     viewModel.oppGuesses.collect { guesses ->
                         binding.boardOpponent.updateBoard(guesses, "", guesses.size)
                     }
                 }
+
+                // ── letterStatus: màu phím keyboard ──
                 launch {
                     viewModel.letterStatus.collect { statuses ->
                         binding.keyboardView.updateLetterStatuses(statuses)
                     }
                 }
+
+                // ── turnTimer: đồng hồ đếm ngược (PvE/PvP) ──
                 launch {
                     viewModel.turnTimer.collect { time ->
                         if (viewModel.gameType != GameType.PRACTICE) {
@@ -146,22 +221,30 @@ class GameFragment : Fragment() {
                             val colorRes = when {
                                 time <= 10 -> R.color.red_primary
                                 time <= 20 -> R.color.yellow_primary
-                                else -> R.color.green_primary
+                                else       -> R.color.green_primary
                             }
-                            binding.tvTimer.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
+                            binding.tvTimer.setTextColor(
+                                ContextCompat.getColor(requireContext(), colorRes)
+                            )
                         }
                     }
                 }
+
+                // ── elapsed: đồng hồ đếm lên (Practice) ──
                 launch {
                     viewModel.elapsed.collect { sec ->
                         if (viewModel.gameType == GameType.PRACTICE) {
                             val m = sec / 60
                             val s = sec % 60
                             binding.tvTimer.text = String.format(Locale.US, "%02d:%02d", m, s)
-                            binding.tvTimer.setTextColor(ContextCompat.getColor(requireContext(), R.color.indigo_primary))
+                            binding.tvTimer.setTextColor(
+                                ContextCompat.getColor(requireContext(), R.color.indigo_primary)
+                            )
                         }
                     }
                 }
+
+                // ── errorMsg: toast + shake khi từ không hợp lệ ──
                 launch {
                     viewModel.errorMsg.collect { msg ->
                         if (msg.isNotEmpty()) {
@@ -173,6 +256,8 @@ class GameFragment : Fragment() {
                         }
                     }
                 }
+
+                // ── gameResult: kết thúc game ──
                 launch {
                     viewModel.gameResult.collect { result ->
                         if (result != null) {
@@ -192,6 +277,8 @@ class GameFragment : Fragment() {
             myTotalTime = viewModel.elapsed.value.toDouble(),
             isPractice = viewModel.gameType == GameType.PRACTICE,
             onRematch = {
+                // Reset counter flip về -1 để lần nhận snapshot mới không flip
+                lastRenderedGuessCount = -1
                 // Re-initialize game with new secret word
                 viewModel.initGame(viewModel.gameType, viewModel.opponent)
                 setupUI(viewModel.gameType, viewModel.opponent)
@@ -202,6 +289,14 @@ class GameFragment : Fragment() {
             }
         )
         sheet.show(parentFragmentManager, "ResultSheet")
+    }
+
+    /**
+     * Bridge được gọi bởi MainActivity khi nhận KeyEvent từ bàn phím vật lý.
+     * Chỉ chuyển tiếp vào logic hiện tại của ViewModel, không thêm bất kỳ xử lý nào khác.
+     */
+    fun onPhysicalKey(key: String) {
+        viewModel.handleKey(key)
     }
 
     override fun onDestroyView() {

@@ -35,7 +35,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _playerState = MutableStateFlow<Player?>(null)
     val playerState: StateFlow<Player?> = _playerState
 
-    val secretWord: String = WordleDictionary.getRandomWord()
+    var secretWord: String = WordleDictionary.getRandomWord()
     val myGuesses = MutableStateFlow<List<GuessResult>>(emptyList())
     val oppGuesses = MutableStateFlow<List<GuessResult>>(emptyList())
     val currentInput = MutableStateFlow("")
@@ -69,6 +69,29 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun initGame(type: GameType, opp: BotPlayer?) {
         this.gameType = type
         this.opponent = opp
+
+        // ── Reset toàn bộ state game cũ ──────────────────────────────────
+        // Bắt buộc phải reset TRƯỚC khi start timer/bot để các điều kiện
+        // while (myDone / resolved) trong coroutine được đánh giá đúng.
+        secretWord         = WordleDictionary.getRandomWord()
+        myGuesses.value    = emptyList()
+        oppGuesses.value   = emptyList()
+        currentInput.value = ""
+        letterStatus.value = emptyMap()
+        myDone.value       = false
+        oppDone.value      = false
+        turnTimer.value    = 30
+        elapsed.value      = 0
+        errorMsg.value     = ""
+        gameResult.value   = null   // tránh collector gameResult fire lại sheet kết quả
+        resolved           = false
+        submitting         = false
+        myGuessCount       = -1
+        oppGuessCount      = -1
+        myTotalTime        = 0.0
+        oppTotalTime       = 0.0
+        // ─────────────────────────────────────────────────────────────────
+
         this.gameStartTime = System.currentTimeMillis()
         this.turnStartTime = System.currentTimeMillis()
 
