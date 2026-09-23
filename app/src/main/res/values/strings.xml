@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wordle Battle</string>
+    <string name="title_wordle_battle">WORDLE BATTLE</string>
+    <string name="subtitle_wordle_battle">Thách đấu từ vựng</string>
+</resources>

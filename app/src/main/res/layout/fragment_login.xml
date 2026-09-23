@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_main"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <!-- Logo block -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:orientation="horizontal">
+
+            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_correct" android:gravity="center" android:text="W" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_present" android:gravity="center" android:text="O" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_correct" android:gravity="center" android:text="R" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_absent" android:gravity="center" android:text="D" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_present" android:gravity="center" android:text="L" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_correct" android:gravity="center" android:text="E" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.1"
+            android:text="WORDLE BATTLE"
+            android:textColor="@color/text_white"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="24dp"
+            android:fontFamily="monospace"
+            android:text="Thách đấu từ vựng"
+            android:textColor="@color/text_slate_600"
+            android:textSize="12sp" />
+
+        <!-- Card Container -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="@color/bg_card"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/border_subtle"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <!-- Tab Selector -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="20dp"
+                    android:background="@color/bg_card_alt"
+                    android:orientation="horizontal"
+                    android:padding="4dp">
+
+                    <Button
+                        android:id="@+id/btn_tab_login"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/green_primary"
+                        android:fontFamily="monospace"
+                        android:text="ĐĂNG NHẬP"
+                        android:textColor="@color/bg_main"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btn_tab_register"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/bg_card_alt"
+                        android:fontFamily="monospace"
+                        android:text="ĐĂNG KÝ"
+                        android:textColor="@color/text_slate_500"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Username Input -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="TÊN NGƯỜI DÙNG"
+                    android:textColor="@color/text_slate_500"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/et_username"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_input_field"
+                    android:fontFamily="monospace"
+                    android:hint="Nhập tên..."
+                    android:inputType="text"
+                    android:padding="14dp"
+                    android:textColor="@color/text_white"
+                    android:textColorHint="@color/text_slate_600"
+                    android:textSize="14sp" />
+
+                <!-- Password Input -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="MẬT KHẨU"
+                    android:textColor="@color/text_slate_500"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/et_password"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_input_field"
+                    android:fontFamily="monospace"
+                    android:hint="••••••••"
+                    android:inputType="textPassword"
+                    android:padding="14dp"
+                    android:textColor="@color/text_white"
+                    android:textColorHint="@color/text_slate_600"
+                    android:textSize="14sp" />
+
+                <!-- Error Message -->
+                <TextView
+                    android:id="@+id/tv_error"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_error_box"
+                    android:fontFamily="monospace"
+                    android:padding="10dp"
+                    android:textColor="@color/red_primary"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <!-- Submit Button -->
+                <Button
+                    android:id="@+id/btn_submit"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:backgroundTint="@color/green_primary"
+                    android:fontFamily="monospace"
+                    android:letterSpacing="0.1"
+                    android:text="VÀO TRẬN"
+                    android:textColor="@color/bg_main"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:fontFamily="monospace"
+            android:text="Dữ liệu lưu cục bộ trên thiết bị"
+            android:textColor="@color/text_slate_700"
+            android:textSize="10sp" />
+
+    </LinearLayout>
+</ScrollView>

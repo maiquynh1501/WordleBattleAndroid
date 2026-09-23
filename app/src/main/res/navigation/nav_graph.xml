@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/loginFragment">
+
+    <fragment
+        android:id="@+id/loginFragment"
+        android:name="com.example.wordlebattle.ui.auth.LoginFragment"
+        android:label="LoginFragment"
+        tools:layout="@layout/fragment_login">
+        <action
+            android:id="@+id/action_loginFragment_to_menuFragment"
+            app:destination="@id/menuFragment"
+            app:popUpTo="@id/loginFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/menuFragment"
+        android:name="com.example.wordlebattle.ui.menu.MenuFragment"
+        android:label="MenuFragment"
+        tools:layout="@layout/fragment_menu">
+        <action
+            android:id="@+id/action_menuFragment_to_singleLobbyFragment"
+            app:destination="@id/singleLobbyFragment" />
+        <action
+            android:id="@+id/action_menuFragment_to_pvELobbyFragment"
+            app:destination="@id/pvELobbyFragment" />
+        <action
+            android:id="@+id/action_menuFragment_to_pvPLobbyFragment"
+            app:destination="@id/pvPLobbyFragment" />
+        <action
+            android:id="@+id/action_menuFragment_to_leaderboardFragment"
+            app:destination="@id/leaderboardFragment" />
+        <action
+            android:id="@+id/action_menuFragment_to_loginFragment"
+            app:destination="@id/loginFragment"
+            app:popUpTo="@id/menuFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/singleLobbyFragment"
+        android:name="com.example.wordlebattle.ui.practice.SingleLobbyFragment"
+        android:label="SingleLobbyFragment"
+        tools:layout="@layout/fragment_single_lobby">
+        <action
+            android:id="@+id/action_singleLobbyFragment_to_gameFragment"
+            app:destination="@id/gameFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/pvELobbyFragment"
+        android:name="com.example.wordlebattle.ui.pve.PvELobbyFragment"
+        android:label="PvELobbyFragment"
+        tools:layout="@layout/fragment_pve_lobby">
+        <action
+            android:id="@+id/action_pvELobbyFragment_to_gameFragment"
+            app:destination="@id/gameFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/pvPLobbyFragment"
+        android:name="com.example.wordlebattle.ui.pvp.PvPLobbyFragment"
+        android:label="PvPLobbyFragment"
+        tools:layout="@layout/fragment_pvp_lobby">
+        <action
+            android:id="@+id/action_pvPLobbyFragment_to_gameFragment"
+            app:destination="@id/gameFragment" />
+        <action
+            android:id="@+id/action_pvPLobbyFragment_to_leaderboardFragment"
+            app:destination="@id/leaderboardFragment" />
+        <action
+            android:id="@+id/action_pvPLobbyFragment_to_loginFragment"
+            app:destination="@id/loginFragment"
+            app:popUpTo="@id/pvPLobbyFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/gameFragment"
+        android:name="com.example.wordlebattle.ui.game.GameFragment"
+        android:label="GameFragment"
+        tools:layout="@layout/fragment_game" />
+
+    <fragment
+        android:id="@+id/leaderboardFragment"
+        android:name="com.example.wordlebattle.ui.leaderboard.LeaderboardFragment"
+        android:label="LeaderboardFragment"
+        tools:layout="@layout/fragment_leaderboard" />
+
+</navigation>
