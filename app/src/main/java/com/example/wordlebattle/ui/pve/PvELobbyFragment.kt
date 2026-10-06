@@ -93,7 +93,7 @@ class PvELobbyFragment : Fragment() {
                                 "CHƯA CÓ LỊCH SỬ PvE"
                             }
 
-                            renderHistoryList(pveHistory.reversed())
+                            renderHistoryList(pveHistory)
                         }
                     }
                 }
@@ -144,11 +144,19 @@ class PvELobbyFragment : Fragment() {
                 }
             }
 
-            val isWin = rec.result == "win"
+            val badgeText = if (rec.result == "win") "THẮNG" else if (rec.result == "draw") "HÒA" else "THUA"
+            val badgeColor = if (rec.result == "win") requireContext().getColor(R.color.green_primary)
+            else if (rec.result == "draw") requireContext().getColor(R.color.yellow_primary)
+            else requireContext().getColor(R.color.red_primary)
+
             val badge = TextView(requireContext()).apply {
-                text = if (isWin) "THẮNG" else "THUA"
-                setTextColor(if (isWin) requireContext().getColor(R.color.green_primary) else requireContext().getColor(R.color.red_primary))
-                setBackgroundResource(if (isWin) R.drawable.bg_badge_pvp else R.drawable.bg_error_box)
+                text = badgeText
+                setTextColor(badgeColor)
+                setBackgroundResource(
+                    if (rec.result == "win") R.drawable.bg_badge_pvp
+                    else if (rec.result == "draw") R.drawable.bg_badge_pve
+                    else R.drawable.bg_error_box
+                )
                 textSize = 10f
                 typeface = android.graphics.Typeface.MONOSPACE
                 setPadding(12, 4, 12, 4)
@@ -173,14 +181,28 @@ class PvELobbyFragment : Fragment() {
 
             val timeText = TextView(requireContext()).apply {
                 text = formatTime(rec.myTime)
+                setTextColor(requireContext().getColor(R.color.text_slate_400))
+                textSize = 12f
+                typeface = android.graphics.Typeface.MONOSPACE
+            }
+
+            val scoreText = TextView(requireContext()).apply {
+                text = String.format(Locale.US, "+%.1fđ", rec.score)
                 setTextColor(requireContext().getColor(R.color.yellow_primary))
                 textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(12, 0, 0, 0)
+                }
             }
 
             card.addView(badge)
             card.addView(detailText)
             card.addView(timeText)
+            card.addView(scoreText)
 
             binding.layoutHistoryList.addView(card)
         }

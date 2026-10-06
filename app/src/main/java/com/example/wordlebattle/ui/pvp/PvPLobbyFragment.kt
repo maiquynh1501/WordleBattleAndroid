@@ -74,7 +74,7 @@ class PvPLobbyFragment : Fragment() {
                                 "CHƯA CÓ LỊCH SỬ ĐỐI KHÁNG"
                             }
 
-                            renderHistoryList(pvpHistory.reversed())
+                            renderHistoryList(pvpHistory)
                         }
                     }
                 }

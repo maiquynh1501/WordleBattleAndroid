@@ -72,7 +72,7 @@ class SingleLobbyFragment : Fragment() {
                             "CHƯA CÓ LỊCH SỬ"
                         }
 
-                        renderHistoryList(history.reversed())
+                        renderHistoryList(history)
                     }
                 }
             }
