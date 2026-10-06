@@ -333,7 +333,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun saveResultAndFinalize(winner: String, myG: Int, myT: Double, oppG: Int, oppT: Double) {
-        val score = if (winner == "me") 1.0 else if (winner == "draw") 0.5 else 0.0
+        val score = if (gameType == GameType.PRACTICE) {
+            0.0
+        } else {
+            if (winner == "me") 1.0 else if (winner == "draw") 0.5 else 0.0
+        }
         val currentPlayer = _playerState.value
 
         if (currentPlayer != null) {
