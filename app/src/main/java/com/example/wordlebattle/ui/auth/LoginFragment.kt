@@ -54,21 +54,19 @@ class LoginFragment : Fragment() {
     }
 
     private fun updateTabStyle() {
-        val green = ContextCompat.getColor(requireContext(), R.color.green_primary)
-        val darkBg = ContextCompat.getColor(requireContext(), R.color.bg_card_alt)
         val darkText = ContextCompat.getColor(requireContext(), R.color.bg_main)
         val mutedText = ContextCompat.getColor(requireContext(), R.color.text_slate_500)
 
         if (isLoginTab) {
-            binding.btnTabLogin.setBackgroundColor(green)
+            binding.btnTabLogin.setBackgroundResource(R.drawable.bg_tab_active)
             binding.btnTabLogin.setTextColor(darkText)
-            binding.btnTabRegister.setBackgroundColor(darkBg)
+            binding.btnTabRegister.setBackgroundResource(R.drawable.bg_tab_inactive)
             binding.btnTabRegister.setTextColor(mutedText)
             binding.btnSubmit.text = "VÀO TRẬN"
         } else {
-            binding.btnTabRegister.setBackgroundColor(green)
+            binding.btnTabRegister.setBackgroundResource(R.drawable.bg_tab_active)
             binding.btnTabRegister.setTextColor(darkText)
-            binding.btnTabLogin.setBackgroundColor(darkBg)
+            binding.btnTabLogin.setBackgroundResource(R.drawable.bg_tab_inactive)
             binding.btnTabLogin.setTextColor(mutedText)
             binding.btnSubmit.text = "TẠO TÀI KHOẢN"
         }

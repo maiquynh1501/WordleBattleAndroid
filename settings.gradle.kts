@@ -15,5 +15,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "WordleBattleAndroid"
 include(":app")
-include(":app")
+include(":server")
  

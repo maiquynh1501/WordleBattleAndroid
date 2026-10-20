@@ -76,7 +76,8 @@
                 android:text="BẮT ĐẦU CHƠI"
                 android:textColor="@color/text_white"
                 android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                app:cornerRadius="16dp" />
 
             <!-- Stats Grid -->
             <LinearLayout
@@ -201,6 +202,48 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
+
+            <!-- Average Guesses Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_avg_guesses"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/bg_card"
+                app:cardCornerRadius="12dp"
+                app:strokeColor="@color/border_subtle"
+                app:strokeWidth="1dp">
+
+                <RelativeLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentStart="true"
+                        android:layout_centerVertical="true"
+                        android:fontFamily="monospace"
+                        android:text="Trung bình lượt đoán (thắng)"
+                        android:textColor="@color/text_slate_500"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tv_avg_guesses_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_alignParentEnd="true"
+                        android:layout_centerVertical="true"
+                        android:fontFamily="monospace"
+                        android:text="—"
+                        android:textColor="@color/indigo_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </RelativeLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- History Section Header -->
             <TextView

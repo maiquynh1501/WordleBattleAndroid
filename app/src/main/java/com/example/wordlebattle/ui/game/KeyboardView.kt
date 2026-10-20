@@ -34,6 +34,7 @@ class KeyboardView @JvmOverloads constructor(
         keyButtons.clear()
 
         for (row in keyboardRows) {
+            val isRow2 = keyboardRows.indexOf(row) == 1
             val rowLayout = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER
@@ -43,6 +44,12 @@ class KeyboardView @JvmOverloads constructor(
                 ).apply {
                     setMargins(0, 4, 0, 4)
                 }
+            }
+
+            if (isRow2) {
+                rowLayout.addView(android.widget.Space(context).apply {
+                    layoutParams = LayoutParams(0, 0, 0.5f)
+                })
             }
 
             for (key in row) {
@@ -67,19 +74,41 @@ class KeyboardView @JvmOverloads constructor(
                 keyButtons[key] = button
                 rowLayout.addView(button)
             }
+
+            if (isRow2) {
+                rowLayout.addView(android.widget.Space(context).apply {
+                    layoutParams = LayoutParams(0, 0, 0.5f)
+                })
+            }
+
             addView(rowLayout)
         }
     }
 
     fun updateLetterStatuses(statuses: Map<String, TileStatus>) {
+        val white = context.getColor(R.color.text_white)
+        val slateMuted = context.getColor(R.color.text_slate_600)
+
         for ((key, btn) in keyButtons) {
             if (key == "ENTER" || key == "⌫") continue
             val status = statuses[key]
             when (status) {
-                TileStatus.CORRECT -> btn.setBackgroundResource(R.drawable.bg_key_correct)
-                TileStatus.PRESENT -> btn.setBackgroundResource(R.drawable.bg_key_present)
-                TileStatus.ABSENT -> btn.setBackgroundResource(R.drawable.bg_key_absent)
-                else -> btn.setBackgroundResource(R.drawable.bg_key_default)
+                TileStatus.CORRECT -> {
+                    btn.setBackgroundResource(R.drawable.bg_key_correct)
+                    btn.setTextColor(white)
+                }
+                TileStatus.PRESENT -> {
+                    btn.setBackgroundResource(R.drawable.bg_key_present)
+                    btn.setTextColor(white)
+                }
+                TileStatus.ABSENT -> {
+                    btn.setBackgroundResource(R.drawable.bg_key_absent)
+                    btn.setTextColor(slateMuted)
+                }
+                else -> {
+                    btn.setBackgroundResource(R.drawable.bg_key_default)
+                    btn.setTextColor(white)
+                }
             }
         }
     }

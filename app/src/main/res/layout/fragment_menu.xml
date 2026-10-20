@@ -10,13 +10,13 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="16dp">
 
         <!-- Header -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="8dp"
             android:layout_marginBottom="20dp">
 
             <LinearLayout
@@ -25,24 +25,86 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView
+                <!-- Wordle colored letters logo -->
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:letterSpacing="0.1"
-                    android:text="WORDLE BATTLE"
-                    android:textColor="@color/green_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:gravity="bottom"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="W"
+                        android:textColor="@color/green_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="O"
+                        android:textColor="@color/yellow_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="R"
+                        android:textColor="@color/green_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="D"
+                        android:textColor="@color/text_slate_600"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="L"
+                        android:textColor="@color/yellow_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="E"
+                        android:textColor="@color/green_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginBottom="1dp"
+                        android:fontFamily="monospace"
+                        android:text="BATTLE"
+                        android:textColor="@color/text_slate_700"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tv_welcome"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="3dp"
                     android:fontFamily="monospace"
                     android:text="Xin chào..."
-                    android:textColor="@color/text_slate_400"
+                    android:textColor="@color/text_slate_500"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -53,28 +115,36 @@
                 android:layout_centerVertical="true"
                 android:orientation="horizontal">
 
-                <Button
+                <TextView
                     android:id="@+id/btn_leaderboard"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_header_btn"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="monospace"
-                    android:padding="0dp"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="9dp"
                     android:text="BXH"
                     android:textColor="@color/text_slate_400"
-                    app:strokeColor="@color/border_active" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                <Button
+                <TextView
                     android:id="@+id/btn_logout"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_header_btn"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="monospace"
-                    android:padding="0dp"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="9dp"
                     android:text="THOÁT"
                     android:textColor="@color/text_slate_400"
-                    app:strokeColor="@color/border_active" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </RelativeLayout>
 
@@ -102,6 +172,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
+                        android:letterSpacing="0.05"
                         android:text="TỔNG ĐIỂM"
                         android:textColor="@color/text_slate_600"
                         android:textSize="10sp"
@@ -115,7 +186,7 @@
                         android:fontFamily="monospace"
                         android:text="0.0"
                         android:textColor="@color/green_primary"
-                        android:textSize="28sp"
+                        android:textSize="30sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -181,16 +252,29 @@
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Section: CHƠI ĐƠN -->
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:fontFamily="monospace"
-            android:letterSpacing="0.15"
-            android:text="CHƠI ĐƠN"
-            android:textColor="@color/indigo_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.15"
+                android:text="CHƠI ĐƠN"
+                android:textColor="@color/indigo_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="8dp"
+                android:background="#33818cf8" />
+        </LinearLayout>
 
         <!-- Luyện tập Button Card -->
         <com.google.android.material.card.MaterialCardView
@@ -212,6 +296,21 @@
                 android:orientation="horizontal"
                 android:padding="16dp">
 
+                <!-- Icon Box -->
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_icon_practice">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="Practice"
+                        android:src="@drawable/ic_practice_book" />
+                </FrameLayout>
+
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -232,7 +331,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:fontFamily="sans-serif"
+                        android:fontFamily="monospace"
                         android:text="Không giới hạn thời gian · 0 ván"
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp" />
@@ -268,6 +367,21 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="16dp">
+
+                <!-- Icon Box -->
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_icon_pve">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="PvE"
+                        android:src="@drawable/ic_pve_bot" />
+                </FrameLayout>
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -309,7 +423,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:fontFamily="sans-serif"
+                        android:fontFamily="monospace"
                         android:text="30s/lượt · 0 ván"
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp" />
@@ -327,16 +441,29 @@
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Section: ĐỐI KHÁNG -->
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            android:fontFamily="monospace"
-            android:letterSpacing="0.15"
-            android:text="ĐỐI KHÁNG"
-            android:textColor="@color/green_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.15"
+                android:text="ĐỐI KHÁNG"
+                android:textColor="@color/green_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginStart="8dp"
+                android:background="#3322c55e" />
+        </LinearLayout>
 
         <!-- PvP Button Card -->
         <com.google.android.material.card.MaterialCardView
@@ -356,6 +483,21 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="16dp">
+
+                <!-- Icon Box -->
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_icon_pvp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="PvP"
+                        android:src="@drawable/ic_pvp_users" />
+                </FrameLayout>
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -397,7 +539,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:fontFamily="sans-serif"
+                        android:fontFamily="monospace"
                         android:text="30s/lượt · 0 ván PvP"
                         android:textColor="@color/text_slate_600"
                         android:textSize="12sp" />

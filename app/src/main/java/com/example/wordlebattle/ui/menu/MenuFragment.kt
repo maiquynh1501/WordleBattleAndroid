@@ -39,6 +39,12 @@ class MenuFragment : Fragment() {
         viewModel.loadPlayer()
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.loadPlayer()
+        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
+    }
+
     private fun setupListeners() {
         binding.cardPractice.setOnClickListener {
             findNavController().navigate(R.id.action_menuFragment_to_singleLobbyFragment)
@@ -63,8 +69,16 @@ class MenuFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.playerState.collect { player ->
                     if (player != null) {
-                        binding.tvWelcome.text = "Xin chào, ${player.username}"
-                        binding.tvTotalScore.text = String.format(Locale.US, "%.1f", player.totalScore)
+                        binding.tvWelcome.text = androidx.core.text.HtmlCompat.fromHtml(
+                            "Xin chào, <font color='#ffffff'><b>${player.username}</b></font>",
+                            androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY
+                        )
+                        val totalScore = player.totalScore
+                        binding.tvTotalScore.text = if (player.isScoreSynced) {
+                            String.format(Locale.US, "%.1f", totalScore)
+                        } else {
+                            "--"
+                        }
                         binding.tvTotalGames.text = player.gameHistory.size.toString()
                         binding.tvTotalWins.text = player.gameHistory.count { it.result == "win" }.toString()
 

@@ -1,15 +1,53 @@
-*.iml
-.gradle
+# Built application files
+*.apk
+*.aar
+*.aab
+
+# Java class & compile files
+*.class
+bin/
+**/bin/
+gen/
+out/
+
+# Gradle build outputs & caches
+.gradle/
+build/
+**/build/
+.kotlin/
+
+# Local configuration files
+local.properties
 /local.properties
+
+# Log & capture files
+*.log
+captures/
+/captures
+
+# IntelliJ IDEA / Android Studio personal files
+*.iml
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
+.idea/shelf/
+.idea/kotlinc.xml
+.idea/deploymentTargetSelector.xml
+
+# External native build
 .externalNativeBuild
 .cxx
-local.properties
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Server runtime database files (H2 embedded storage)
+server/server_data/
+**/server_data/
+*.mv.db
+*.trace.db
+

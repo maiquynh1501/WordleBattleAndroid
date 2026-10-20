@@ -10,7 +10,10 @@ data class PlayerEntity(
     val id: String = UUID.randomUUID().toString(),
     val username: String,
     val passwordHash: String,
-    val totalScore: Double = 0.0
+    val totalScore: Double = 0.0,
+    val pvpScore: Double = 0.0,
+    val pveScore: Double = 0.0,
+    val isScoreSynced: Boolean = false
 )
 
 data class Player(
@@ -18,5 +21,18 @@ data class Player(
     val username: String,
     val passwordHash: String,
     val totalScore: Double,
+    val cachedPvpScore: Double? = null,
+    val cachedPveScore: Double? = null,
+    val isScoreSynced: Boolean = false,
     val gameHistory: List<GameRecord> = emptyList()
-)
+) {
+    val pvpScore: Double
+        get() = cachedPvpScore ?: gameHistory.filter { it.mode == "pvp" || it.mode == "multiplayer" }.sumOf { it.score }
+
+    val pveScore: Double
+        get() = cachedPveScore ?: gameHistory.filter { it.mode == "pve" }.sumOf { it.score }
+
+    val computedTotalScore: Double
+        get() = pvpScore + pveScore
+}
+

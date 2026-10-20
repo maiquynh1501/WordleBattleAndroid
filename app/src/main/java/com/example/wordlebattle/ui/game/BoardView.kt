@@ -26,6 +26,7 @@ class BoardView @JvmOverloads constructor(
 
     var isCompact: Boolean = false
     var hideLetters: Boolean = false
+    var isPractice: Boolean = false
 
     // Theo dõi animator shake đang chạy để cancel trước khi bắt đầu lần mới,
     // tránh cộng dồn offset khi submit sai nhiều lần liên tiếp.
@@ -44,6 +45,15 @@ class BoardView @JvmOverloads constructor(
     private fun buildGrid() {
         removeAllViews()
         val inflater = LayoutInflater.from(context)
+        val density = context.resources.displayMetrics.density
+
+        val (sizeDp, marginDp, fontSizeSp) = when {
+            isCompact -> Triple(24, 1.5f, 9f)
+            isPractice -> Triple(48, 2.5f, 20f)
+            else -> Triple(44, 2.5f, 18f)
+        }
+        val sizePx = (sizeDp * density).toInt()
+        val marginPx = (marginDp * density).toInt().coerceAtLeast(1)
 
         for (r in 0 until rows) {
             val rowLayout = LinearLayout(context).apply {
@@ -57,13 +67,11 @@ class BoardView @JvmOverloads constructor(
 
             for (c in 0 until cols) {
                 val tileView = inflater.inflate(R.layout.item_tile, rowLayout, false) as TextView
-                if (isCompact) {
-                    val sizePx = (30 * context.resources.displayMetrics.density).toInt()
-                    tileView.layoutParams = LayoutParams(sizePx, sizePx).apply {
-                        setMargins(4, 4, 4, 4)
-                    }
-                    tileView.textSize = 12f
+                tileView.layoutParams = LayoutParams(sizePx, sizePx).apply {
+                    setMargins(marginPx, marginPx, marginPx, marginPx)
                 }
+                tileView.textSize = fontSizeSp
+                applyTileBackground(tileView, TileStatus.EMPTY)
                 tileViews[r][c] = tileView
                 rowLayout.addView(tileView)
             }
@@ -71,10 +79,11 @@ class BoardView @JvmOverloads constructor(
         }
     }
 
-    fun setCompactMode(compact: Boolean, hide: Boolean) {
-        if (this.isCompact != compact || this.hideLetters != hide) {
+    fun setCompactMode(compact: Boolean, hide: Boolean, practice: Boolean = false) {
+        if (this.isCompact != compact || this.hideLetters != hide || this.isPractice != practice) {
             this.isCompact = compact
             this.hideLetters = hide
+            this.isPractice = practice
             // Xóa tracking khi rebuild grid
             revealingRows.clear()
             buildGrid()
@@ -230,12 +239,22 @@ class BoardView @JvmOverloads constructor(
 
     /** Áp dụng background drawable theo TileStatus. */
     private fun applyTileBackground(tv: TextView, status: TileStatus) {
-        when (status) {
-            TileStatus.CORRECT -> tv.setBackgroundResource(R.drawable.bg_tile_correct)
-            TileStatus.PRESENT -> tv.setBackgroundResource(R.drawable.bg_tile_present)
-            TileStatus.ABSENT  -> tv.setBackgroundResource(R.drawable.bg_tile_absent)
-            TileStatus.ACTIVE  -> tv.setBackgroundResource(R.drawable.bg_tile_active)
-            TileStatus.EMPTY   -> tv.setBackgroundResource(R.drawable.bg_tile_empty)
+        if (isCompact) {
+            when (status) {
+                TileStatus.CORRECT -> tv.setBackgroundResource(R.drawable.bg_tile_compact_correct)
+                TileStatus.PRESENT -> tv.setBackgroundResource(R.drawable.bg_tile_compact_present)
+                TileStatus.ABSENT  -> tv.setBackgroundResource(R.drawable.bg_tile_compact_absent)
+                TileStatus.ACTIVE  -> tv.setBackgroundResource(R.drawable.bg_tile_compact_active)
+                TileStatus.EMPTY   -> tv.setBackgroundResource(R.drawable.bg_tile_compact_empty)
+            }
+        } else {
+            when (status) {
+                TileStatus.CORRECT -> tv.setBackgroundResource(R.drawable.bg_tile_correct)
+                TileStatus.PRESENT -> tv.setBackgroundResource(R.drawable.bg_tile_present)
+                TileStatus.ABSENT  -> tv.setBackgroundResource(R.drawable.bg_tile_absent)
+                TileStatus.ACTIVE  -> tv.setBackgroundResource(R.drawable.bg_tile_active)
+                TileStatus.EMPTY   -> tv.setBackgroundResource(R.drawable.bg_tile_empty)
+            }
         }
     }
 }

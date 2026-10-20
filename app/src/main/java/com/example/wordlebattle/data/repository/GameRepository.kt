@@ -11,24 +11,59 @@ class GameRepository(context: Context) {
     private val playerDao = db.playerDao()
     private val gameRecordDao = db.gameRecordDao()
 
-    suspend fun saveGameResult(player: Player, record: GameRecord): Player {
+    suspend fun saveGameResult(player: Player, record: GameRecord, authoritativeTotalScore: Double? = null): Player {
         // Save record to DB
         gameRecordDao.insertRecord(record)
 
-        // Update player total score
-        val newTotalScore = player.totalScore + record.score
+        val updatedHistory = gameRecordDao.getRecordsForPlayer(player.id)
+        val persistentPlayer = playerDao.getPlayerById(player.id)
+        val curPvp = persistentPlayer?.pvpScore ?: player.pvpScore
+        val curPve = persistentPlayer?.pveScore ?: player.pveScore
+        val curTotal = persistentPlayer?.totalScore ?: player.totalScore
+        val isSynced = persistentPlayer?.isScoreSynced ?: player.isScoreSynced
+
+        // Determine updated scores:
+        // 1. Authoritative server total score takes absolute precedence (e.g. from PvP MATCH_END).
+        // 2. For competitive modes without an immediate server total, increment the component score and totalScore.
+        // 3. For practice mode or unranked games, keep persistent scores unchanged.
+        // NEVER recalculate and overwrite totalScore using incomplete local history.
+        val (newPvp, newPve, newTotal) = when {
+            authoritativeTotalScore != null -> {
+                val delta = authoritativeTotalScore - curTotal
+                val updatedPvp = if (record.mode == "pvp" || record.mode == "multiplayer") curPvp + delta else curPvp
+                val updatedPve = if (record.mode == "pve") curPve + delta else curPve
+                Triple(updatedPvp, updatedPve, authoritativeTotalScore)
+            }
+            record.mode == "practice" || record.mode == "singleplayer" -> {
+                Triple(curPvp, curPve, curTotal)
+            }
+            record.mode == "pve" -> {
+                val updatedPve = curPve + record.score
+                Triple(curPvp, updatedPve, curPvp + updatedPve)
+            }
+            else -> { // pvp or multiplayer
+                val updatedPvp = curPvp + record.score
+                Triple(updatedPvp, curPve, updatedPvp + curPve)
+            }
+        }
+
         playerDao.updatePlayer(
             PlayerEntity(
                 id = player.id,
                 username = player.username,
                 passwordHash = player.passwordHash,
-                totalScore = newTotalScore
+                totalScore = newTotal,
+                pvpScore = newPvp,
+                pveScore = newPve,
+                isScoreSynced = isSynced
             )
         )
 
-        val updatedHistory = gameRecordDao.getRecordsForPlayer(player.id)
         return player.copy(
-            totalScore = newTotalScore,
+            totalScore = newTotal,
+            cachedPvpScore = newPvp,
+            cachedPveScore = newPve,
+            isScoreSynced = isSynced,
             gameHistory = updatedHistory
         )
     }
@@ -41,6 +76,9 @@ class GameRepository(context: Context) {
             username = entity.username,
             passwordHash = entity.passwordHash,
             totalScore = entity.totalScore,
+            cachedPvpScore = if (entity.isScoreSynced) entity.pvpScore else null,
+            cachedPveScore = if (entity.isScoreSynced) entity.pveScore else null,
+            isScoreSynced = entity.isScoreSynced,
             gameHistory = history
         )
     }

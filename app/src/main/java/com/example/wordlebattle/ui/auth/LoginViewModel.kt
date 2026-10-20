@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wordlebattle.data.model.Player
 import com.example.wordlebattle.data.repository.AuthRepository
+import com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -26,6 +27,10 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val sessionPlayer = repository.getSessionPlayer()
             if (sessionPlayer != null) {
+                TcpPvPRepositoryImpl.getInstance().login(
+                    username = sessionPlayer.username,
+                    password = sessionPlayer.passwordHash
+                )
                 _uiState.value = AuthUiState.Success(sessionPlayer)
             }
         }
@@ -42,6 +47,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
             result.fold(
                 onSuccess = { player ->
+                    if (TcpPvPRepositoryImpl.getInstance().currentUserId == null) {
+                        TcpPvPRepositoryImpl.getInstance().login(
+                            username = player.username,
+                            password = player.passwordHash
+                        )
+                    }
                     _uiState.value = AuthUiState.Success(player)
                 },
                 onFailure = { error ->

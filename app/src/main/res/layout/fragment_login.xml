@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="20dp">
 
         <!-- Logo block -->
         <LinearLayout
@@ -20,12 +20,77 @@
             android:layout_marginBottom="16dp"
             android:orientation="horizontal">
 
-            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_correct" android:gravity="center" android:text="W" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
-            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_present" android:gravity="center" android:text="O" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
-            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_correct" android:gravity="center" android:text="R" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
-            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_absent" android:gravity="center" android:text="D" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
-            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_present" android:gravity="center" android:text="L" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
-            <TextView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tile_correct" android:gravity="center" android:text="E" android:textColor="@color/text_white" android:textSize="18sp" android:textStyle="bold" android:fontFamily="monospace" android:layout_margin="2dp" />
+            <TextView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_logo_tile_correct"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="W"
+                android:textColor="@color/text_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_logo_tile_present"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="O"
+                android:textColor="@color/text_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_logo_tile_correct"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="R"
+                android:textColor="@color/text_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_logo_tile_absent"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="D"
+                android:textColor="@color/text_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_logo_tile_present"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="L"
+                android:textColor="@color/text_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_logo_tile_correct"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="E"
+                android:textColor="@color/text_white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
@@ -63,35 +128,45 @@
                 android:orientation="vertical"
                 android:padding="20dp">
 
-                <!-- Tab Selector -->
+                <!-- Tab Selector Container -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="20dp"
-                    android:background="@color/bg_card_alt"
+                    android:background="@drawable/bg_tab_container"
                     android:orientation="horizontal"
                     android:padding="4dp">
 
-                    <Button
+                    <TextView
                         android:id="@+id/btn_tab_login"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:backgroundTint="@color/green_primary"
+                        android:background="@drawable/bg_tab_active"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:fontFamily="monospace"
+                        android:gravity="center"
+                        android:paddingVertical="10dp"
                         android:text="ĐĂNG NHẬP"
                         android:textColor="@color/bg_main"
+                        android:textSize="14sp"
                         android:textStyle="bold" />
 
-                    <Button
+                    <TextView
                         android:id="@+id/btn_tab_register"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:backgroundTint="@color/bg_card_alt"
+                        android:background="@drawable/bg_tab_inactive"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:fontFamily="monospace"
+                        android:gravity="center"
+                        android:paddingVertical="10dp"
                         android:text="ĐĂNG KÝ"
                         android:textColor="@color/text_slate_500"
+                        android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -100,6 +175,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
+                    android:letterSpacing="0.05"
                     android:text="TÊN NGƯỜI DÙNG"
                     android:textColor="@color/text_slate_500"
                     android:textSize="11sp"
@@ -125,6 +201,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
+                    android:letterSpacing="0.05"
                     android:text="MẬT KHẨU"
                     android:textColor="@color/text_slate_500"
                     android:textSize="11sp"
@@ -169,7 +246,8 @@
                     android:text="VÀO TRẬN"
                     android:textColor="@color/bg_main"
                     android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

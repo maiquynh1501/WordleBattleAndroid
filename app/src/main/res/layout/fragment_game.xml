@@ -30,26 +30,52 @@
                 android:layout_height="wrap_content"
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tv_game_mode"
+                <FrameLayout
+                    android:id="@+id/header_avatar_box"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="8dp"
+                    android:visibility="gone"
+                    android:background="@drawable/bg_avatar_lb_other">
+
+                    <TextView
+                        android:id="@+id/tv_header_avatar_letter"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:fontFamily="monospace"
+                        android:gravity="center"
+                        android:textColor="@color/text_slate_400"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:text="LUYỆN TẬP"
-                    android:textColor="@color/indigo_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tv_opponent_name"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:text="Chơi đơn"
-                    android:textColor="@color/text_slate_400"
-                    android:textSize="10sp" />
+                    <TextView
+                        android:id="@+id/tv_game_mode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="LUYỆN TẬP"
+                        android:textColor="@color/indigo_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_opponent_name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="Chơi đơn"
+                        android:textColor="@color/text_slate_400"
+                        android:textSize="10sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -98,59 +124,123 @@
             android:orientation="vertical"
             android:paddingHorizontal="12dp">
 
-            <!-- Opponent Board (Compact, shown for PvE and PvP) -->
+            <!-- Opponent Board Section (Compact, shown for PvE and PvP) -->
             <LinearLayout
                 android:id="@+id/layout_opp_container"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
+                android:layout_weight="3"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <TextView
-                    android:id="@+id/tv_opp_status"
+                <!-- Opponent Label Row -->
+                <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="4dp"
-                    android:fontFamily="monospace"
-                    android:text="Đối thủ"
-                    android:textColor="@color/text_slate_600"
-                    android:textSize="10sp" />
+                    android:layout_height="18dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="3dp">
+
+                    <TextView
+                        android:id="@+id/tv_opp_name_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textAllCaps="true"
+                        android:text="Đối thủ"
+                        android:textColor="@color/text_slate_600"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/tv_opp_status_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="monospace"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
 
                 <com.example.wordlebattle.ui.game.BoardView
                     android:id="@+id/board_opponent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="6dp"
-                    android:background="@color/border_subtle" />
             </LinearLayout>
 
-            <!-- Player Board -->
-            <LinearLayout
+            <!-- Divider Between Boards -->
+            <View
+                android:id="@+id/divider_boards"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="1dp"
+                android:layout_marginVertical="3dp"
+                android:background="@color/border_subtle"
+                android:visibility="gone" />
+
+            <!-- Player Board Section -->
+            <LinearLayout
+                android:id="@+id/layout_player_container"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="5"
                 android:gravity="center"
                 android:orientation="vertical">
 
+                <!-- Player Label -->
                 <TextView
-                    android:id="@+id/tv_player_status"
+                    android:id="@+id/tv_player_label"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="4dp"
+                    android:layout_height="18dp"
+                    android:gravity="center"
                     android:fontFamily="monospace"
+                    android:textAllCaps="true"
                     android:text="Bạn"
                     android:textColor="@color/text_slate_600"
                     android:textSize="10sp"
+                    android:layout_marginBottom="3dp"
                     android:visibility="gone" />
 
                 <com.example.wordlebattle.ui.game.BoardView
                     android:id="@+id/board_player"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content" />
+
+                <!-- Player Done Status -->
+                <TextView
+                    android:id="@+id/tv_player_done_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="16dp"
+                    android:layout_marginTop="3dp"
+                    android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Waiting for opponent in PvE -->
+            <LinearLayout
+                android:id="@+id/layout_waiting_opponent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginVertical="4dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="6dp"
+                android:background="@drawable/bg_waiting_opponent_badge"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="Đang chờ đối thủ hoàn thành..."
+                    android:textColor="@color/yellow_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
@@ -166,14 +256,14 @@
     <!-- ========================
          LAYER 2: Toast overlay (không tham gia layout flow)
          Hiện/ẩn qua VISIBLE/GONE mà không ảnh hưởng Board hay Keyboard.
-         layout_marginTop ≈ header height (paddingVertical 24dp + content ~38dp) + divider 1dp + khoảng cách 8dp = ~71dp
+         layout_marginTop đặt ngay dưới header border (56dp)
          ======================== -->
     <TextView
         android:id="@+id/tv_toast_msg"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="71dp"
+        android:layout_marginTop="56dp"
         android:background="@drawable/bg_toast_box"
         android:fontFamily="monospace"
         android:paddingHorizontal="16dp"

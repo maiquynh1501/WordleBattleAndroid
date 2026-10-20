@@ -22,25 +22,17 @@ class LeaderboardRepository(context: Context) {
     private val gameRecordDao = db.gameRecordDao()
 
     suspend fun getLeaderboard(currentUserId: String): List<LeaderboardEntry> {
-        val botEntries = BotRepository.BOTS.map { bot ->
-            LeaderboardEntry(
-                id = bot.id,
-                username = bot.username,
-                totalScore = bot.totalScore,
-                avgOpponentScore = bot.avgOpponentScore,
-                avgGuessesWin = bot.avgGuessesWin,
-                avgTimeWin = bot.avgTimeWin,
-                gamesPlayed = bot.gamesPlayed,
-                wins = Math.round(bot.gamesPlayed * 0.55).toInt(),
-                isMe = false
-            )
-        }
-
         val playerEntities = playerDao.getAllPlayers()
         val playerEntries = playerEntities.map { entity ->
             val history = gameRecordDao.getRecordsForPlayer(entity.id)
             val winningGames = history.filter { it.result == "win" && it.myGuesses > 0 }
             
+            val totalScore = if (entity.isScoreSynced) entity.totalScore else {
+                val pvp = history.filter { it.mode == "pvp" || it.mode == "multiplayer" }.sumOf { it.score }
+                val pve = history.filter { it.mode == "pve" }.sumOf { it.score }
+                pvp + pve
+            }
+
             val avgOpponentScore = if (history.isNotEmpty()) {
                 history.sumOf { it.opponentTotalScore } / history.size
             } else 0.0
@@ -56,7 +48,7 @@ class LeaderboardRepository(context: Context) {
             LeaderboardEntry(
                 id = entity.id,
                 username = entity.username,
-                totalScore = entity.totalScore,
+                totalScore = totalScore,
                 avgOpponentScore = avgOpponentScore,
                 avgGuessesWin = avgGuessesWin,
                 avgTimeWin = avgTimeWin,
@@ -66,7 +58,7 @@ class LeaderboardRepository(context: Context) {
             )
         }
 
-        val allEntries = (botEntries + playerEntries).toMutableList()
+        val allEntries = playerEntries.toMutableList()
 
         // Exact sorting from prototype:
         // 1. Total score DESC

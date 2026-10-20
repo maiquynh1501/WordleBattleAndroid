@@ -8,6 +8,13 @@
     android:orientation="vertical"
     android:padding="24dp">
 
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_sheet_handle" />
+
     <TextView
         android:id="@+id/tv_result_emoji"
         android:layout_width="wrap_content"
@@ -137,6 +144,99 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- Rematch Waiting Layout (Figma PvP state) -->
+    <LinearLayout
+        android:id="@+id/layout_rematch_waiting"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:layout_marginBottom="8dp">
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            app:cardBackgroundColor="@color/yellow_bg_subtle"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/yellow_primary"
+            app:strokeWidth="1dp">
+
+            <TextView
+                android:id="@+id/tv_rematch_waiting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:paddingVertical="14dp"
+                android:paddingHorizontal="8dp"
+                android:text="Đang chờ đối thủ xác nhận tái đấu..."
+                android:textColor="@color/yellow_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <Button
+            android:id="@+id/btn_cancel_rematch"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:backgroundTint="@color/border_subtle"
+            android:fontFamily="monospace"
+            android:text="HỦY YÊU CẦU"
+            android:textColor="@color/text_slate_400"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:cornerRadius="16dp"
+            app:strokeColor="@color/border_active"
+            app:strokeWidth="1dp" />
+    </LinearLayout>
+
+    <!-- Rematch Declined Layout (Figma PvP state) -->
+    <LinearLayout
+        android:id="@+id/layout_rematch_declined"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:layout_marginBottom="8dp">
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="@color/red_bg_subtle"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/red_primary"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="12dp">
+
+                <TextView
+                    android:id="@+id/tv_rematch_decline_msg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="Đối thủ đã từ chối tái đấu."
+                    android:textColor="@color/red_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="monospace"
+                    android:text="Đang về menu..."
+                    android:textColor="@color/text_slate_600"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+
     <!-- Rematch Button -->
     <Button
         android:id="@+id/btn_rematch"
@@ -149,6 +249,7 @@
         android:textColor="@color/green_primary"
         android:textSize="14sp"
         android:textStyle="bold"
+        app:cornerRadius="16dp"
         app:strokeColor="@color/green_primary"
         app:strokeWidth="1dp" />
 
@@ -162,6 +263,7 @@
         android:text="VỀ MENU"
         android:textColor="@color/text_slate_300"
         android:textSize="14sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        app:cornerRadius="16dp" />
 
 </LinearLayout>

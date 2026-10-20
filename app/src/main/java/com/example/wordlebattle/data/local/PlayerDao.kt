@@ -23,4 +23,11 @@ interface PlayerDao {
 
     @Update
     suspend fun updatePlayer(player: PlayerEntity)
+
+    @Query("UPDATE players SET pvpScore = :pvpScore, pveScore = :pveScore, totalScore = :totalScore, isScoreSynced = :isSynced WHERE id = :id")
+    suspend fun updateScores(id: String, pvpScore: Double, pveScore: Double, totalScore: Double, isSynced: Boolean = true)
+
+    @Query("DELETE FROM players WHERE id = :id")
+    suspend fun deletePlayerById(id: String)
 }
+

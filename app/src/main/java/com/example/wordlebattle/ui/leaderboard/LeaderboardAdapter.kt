@@ -58,10 +58,17 @@ class LeaderboardAdapter(
                 String.format(Locale.US, "%.0fs", entry.avgTimeWin)
             } else "—"
 
+            val firstLetter = entry.username.firstOrNull()?.uppercase() ?: "?"
+            binding.tvAvatarLetter.text = firstLetter
+
             if (entry.isMe) {
+                binding.avatarBox.setBackgroundResource(R.drawable.bg_avatar_lb_me)
+                binding.tvAvatarLetter.setTextColor(ContextCompat.getColor(ctx, R.color.bg_main))
                 binding.itemContainer.setBackgroundColor(ContextCompat.getColor(ctx, R.color.green_bg_subtle))
             } else {
-                binding.itemContainer.setBackgroundColor(ContextCompat.getColor(ctx, R.color.bg_main))
+                binding.avatarBox.setBackgroundResource(R.drawable.bg_avatar_lb_other)
+                binding.tvAvatarLetter.setTextColor(ContextCompat.getColor(ctx, R.color.text_slate_400))
+                binding.itemContainer.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             }
         }
     }

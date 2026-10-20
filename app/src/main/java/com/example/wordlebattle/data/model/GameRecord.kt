@@ -20,5 +20,6 @@ data class GameRecord(
     val opponentTime: Double,
     val date: String,
     val mode: String, // "practice" | "pve" | "pvp" | ...
-    val opponentSkillLevel: String? = null
+    val opponentSkillLevel: String? = null,
+    val syncStatus: String = "SYNCED" // "PENDING" | "SYNCED"
 )

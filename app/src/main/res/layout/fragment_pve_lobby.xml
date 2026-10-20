@@ -82,47 +82,56 @@
                 android:layout_marginBottom="8dp"
                 android:orientation="horizontal">
 
-                <Button
+                <TextView
                     android:id="@+id/btn_diff_easy"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/green_bg_subtle"
+                    android:background="@drawable/bg_diff_easy_inactive"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:paddingVertical="14dp"
                     android:text="Dễ"
                     android:textColor="@color/green_primary"
-                    android:textStyle="bold"
-                    app:strokeColor="@color/green_primary"
-                    app:strokeWidth="1dp" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                <Button
+                <TextView
                     android:id="@+id/btn_diff_medium"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="2dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/yellow_bg_subtle"
+                    android:background="@drawable/bg_diff_med_active"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:paddingVertical="14dp"
                     android:text="Trung bình"
                     android:textColor="@color/yellow_primary"
-                    android:textStyle="bold"
-                    app:strokeColor="@color/yellow_primary"
-                    app:strokeWidth="2dp" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                <Button
+                <TextView
                     android:id="@+id/btn_diff_hard"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:backgroundTint="@color/red_bg_subtle"
+                    android:background="@drawable/bg_diff_hard_inactive"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="monospace"
+                    android:gravity="center"
+                    android:paddingVertical="14dp"
                     android:text="Khó"
                     android:textColor="@color/red_primary"
-                    android:textStyle="bold"
-                    app:strokeColor="@color/red_primary"
-                    app:strokeWidth="1dp" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
@@ -148,7 +157,8 @@
                 android:text="BẮT ĐẦU PvE"
                 android:textColor="@color/bg_main"
                 android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                app:cornerRadius="16dp" />
 
             <!-- Stats Grid -->
             <LinearLayout

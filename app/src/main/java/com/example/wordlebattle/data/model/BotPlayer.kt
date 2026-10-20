@@ -1,13 +1,8 @@
 package com.example.wordlebattle.data.model
 
 data class BotPlayer(
-    val id: String,
-    val username: String,
-    val totalScore: Double,
-    val status: String, // "idle" | "busy" | "offline"
+    override val id: String,
+    override val username: String,
     val skillLevel: SkillLevel,
-    val avgOpponentScore: Double,
-    val avgGuessesWin: Double,
-    val avgTimeWin: Double,
-    val gamesPlayed: Int
-)
+    override val totalScore: Double = 0.0
+) : GameOpponent

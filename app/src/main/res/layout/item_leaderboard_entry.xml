@@ -3,94 +3,126 @@
     android:id="@+id/item_container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingHorizontal="16dp"
-    android:paddingVertical="12dp">
+    android:orientation="vertical">
 
-    <!-- Rank -->
-    <TextView
-        android:id="@+id/tv_rank"
-        android:layout_width="36dp"
-        android:layout_height="wrap_content"
-        android:fontFamily="monospace"
-        android:text="1"
-        android:textColor="@color/text_white"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <!-- Name & Subtitle -->
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
+        <!-- Rank -->
         <TextView
-            android:id="@+id/tv_username"
-            android:layout_width="wrap_content"
+            android:id="@+id/tv_rank"
+            android:layout_width="32dp"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
             android:fontFamily="monospace"
-            android:maxLines="1"
-            android:text="User"
+            android:text="1"
             android:textColor="@color/text_white"
             android:textSize="14sp"
             android:textStyle="bold" />
 
+        <!-- Avatar Box -->
+        <FrameLayout
+            android:id="@+id/avatar_box"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_avatar_lb_other">
+
+            <TextView
+                android:id="@+id/tv_avatar_letter"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fontFamily="monospace"
+                android:gravity="center"
+                android:text="U"
+                android:textColor="@color/text_slate_400"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
+        <!-- Name & Subtitle -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_username"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:text="User"
+                android:textColor="@color/text_white"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_user_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text="0 ván · 0 thắng"
+                android:textColor="@color/text_slate_600"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <!-- Score -->
         <TextView
-            android:id="@+id/tv_user_sub"
-            android:layout_width="wrap_content"
+            android:id="@+id/tv_score"
+            android:layout_width="52dp"
             android:layout_height="wrap_content"
             android:fontFamily="monospace"
-            android:text="0 ván · 0 thắng"
-            android:textColor="@color/text_slate_600"
-            android:textSize="10sp" />
+            android:gravity="end"
+            android:text="0.0"
+            android:textColor="@color/text_white"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <!-- Avg Opponent Score -->
+        <TextView
+            android:id="@+id/tv_avg_opp"
+            android:layout_width="54dp"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:gravity="end"
+            android:text="0.0"
+            android:textColor="@color/text_slate_400"
+            android:textSize="12sp" />
+
+        <!-- Avg Guesses -->
+        <TextView
+            android:id="@+id/tv_avg_guesses"
+            android:layout_width="46dp"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:gravity="end"
+            android:text="—"
+            android:textColor="@color/text_slate_400"
+            android:textSize="12sp" />
+
+        <!-- Avg Time -->
+        <TextView
+            android:id="@+id/tv_avg_time"
+            android:layout_width="46dp"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:gravity="end"
+            android:text="—"
+            android:textColor="@color/text_slate_400"
+            android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Score -->
-    <TextView
-        android:id="@+id/tv_score"
-        android:layout_width="56dp"
-        android:layout_height="wrap_content"
-        android:fontFamily="monospace"
-        android:gravity="end"
-        android:text="0.0"
-        android:textColor="@color/text_white"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-
-    <!-- Avg Opponent Score -->
-    <TextView
-        android:id="@+id/tv_avg_opp"
-        android:layout_width="56dp"
-        android:layout_height="wrap_content"
-        android:fontFamily="monospace"
-        android:gravity="end"
-        android:text="0.0"
-        android:textColor="@color/text_slate_400"
-        android:textSize="12sp" />
-
-    <!-- Avg Guesses -->
-    <TextView
-        android:id="@+id/tv_avg_guesses"
-        android:layout_width="48dp"
-        android:layout_height="wrap_content"
-        android:fontFamily="monospace"
-        android:gravity="end"
-        android:text="—"
-        android:textColor="@color/text_slate_400"
-        android:textSize="12sp" />
-
-    <!-- Avg Time -->
-    <TextView
-        android:id="@+id/tv_avg_time"
-        android:layout_width="48dp"
-        android:layout_height="wrap_content"
-        android:fontFamily="monospace"
-        android:gravity="end"
-        android:text="—"
-        android:textColor="@color/text_slate_400"
-        android:textSize="12sp" />
+    <!-- Row bottom divider matching Figma border-[#0d0d12] -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#0d0d12" />
 
 </LinearLayout>

@@ -45,6 +45,12 @@ class LeaderboardFragment : Fragment() {
         viewModel.loadLeaderboard()
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.loadLeaderboard()
+        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
+    }
+
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {

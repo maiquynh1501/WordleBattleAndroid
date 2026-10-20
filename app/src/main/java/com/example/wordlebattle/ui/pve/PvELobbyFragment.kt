@@ -42,6 +42,14 @@ class PvELobbyFragment : Fragment() {
         setupListeners()
         observeViewModel()
         viewModel.loadPlayer()
+        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().fetchHistory()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.loadPlayer()
+        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().fetchHistory()
+        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
     }
 
     private fun setupListeners() {
@@ -56,6 +64,7 @@ class PvELobbyFragment : Fragment() {
         binding.btnPlay.setOnClickListener {
             val bot = viewModel.getRandomBotForSelectedDifficulty()
             if (bot != null) {
+                com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
                 val args = bundleOf(
                     "gameType" to "pve",
                     "opponentId" to bot.id,
@@ -77,24 +86,21 @@ class PvELobbyFragment : Fragment() {
                     }
                 }
                 launch {
-                    viewModel.playerState.collect { player ->
-                        if (player != null) {
-                            val pveHistory = player.gameHistory.filter { it.mode == "pve" }
-                            val wins = pveHistory.filter { it.result == "win" }
-                            val bestTime = if (wins.isNotEmpty()) wins.minOf { it.myTime } else null
+                    viewModel.pveHistory.collect { pveHistory ->
+                        val wins = pveHistory.filter { it.result == "win" }
+                        val bestTime = if (wins.isNotEmpty()) wins.minOf { it.myTime } else null
 
-                            binding.tvStatGames.text = pveHistory.size.toString()
-                            binding.tvStatWins.text = wins.size.toString()
-                            binding.tvStatBestTime.text = if (bestTime != null) formatTime(bestTime) else "—"
+                        binding.tvStatGames.text = pveHistory.size.toString()
+                        binding.tvStatWins.text = wins.size.toString()
+                        binding.tvStatBestTime.text = if (bestTime != null) formatTime(bestTime) else "—"
 
-                            binding.tvHistoryHeader.text = if (pveHistory.isNotEmpty()) {
-                                "LỊCH SỬ PvE (${pveHistory.size} ván)"
-                            } else {
-                                "CHƯA CÓ LỊCH SỬ PvE"
-                            }
-
-                            renderHistoryList(pveHistory)
+                        binding.tvHistoryHeader.text = if (pveHistory.isNotEmpty()) {
+                            "LỊCH SỬ PvE (${pveHistory.size} ván)"
+                        } else {
+                            "CHƯA CÓ LỊCH SỬ PvE"
                         }
+
+                        renderHistoryList(pveHistory)
                     }
                 }
             }
@@ -102,13 +108,25 @@ class PvELobbyFragment : Fragment() {
     }
 
     private fun updateDifficultyUI(diff: SkillLevel) {
-        val selectedBorderPx = (2 * resources.displayMetrics.density).toInt()
-        val normalBorderPx = (1 * resources.displayMetrics.density).toInt()
-
-        binding.tvDiffDesc.text = when (diff) {
-            SkillLevel.EASY -> "Bot đoán chậm và ngẫu nhiên"
-            SkillLevel.MEDIUM -> "Bot dùng chiến lược loại từ cơ bản"
-            SkillLevel.HARD -> "Bot rất nhanh và chính xác"
+        when (diff) {
+            SkillLevel.EASY -> {
+                binding.btnDiffEasy.setBackgroundResource(R.drawable.bg_diff_easy_active)
+                binding.btnDiffMedium.setBackgroundResource(R.drawable.bg_diff_med_inactive)
+                binding.btnDiffHard.setBackgroundResource(R.drawable.bg_diff_hard_inactive)
+                binding.tvDiffDesc.text = "Bot đoán chậm và ngẫu nhiên"
+            }
+            SkillLevel.MEDIUM -> {
+                binding.btnDiffEasy.setBackgroundResource(R.drawable.bg_diff_easy_inactive)
+                binding.btnDiffMedium.setBackgroundResource(R.drawable.bg_diff_med_active)
+                binding.btnDiffHard.setBackgroundResource(R.drawable.bg_diff_hard_inactive)
+                binding.tvDiffDesc.text = "Bot dùng chiến lược loại từ cơ bản"
+            }
+            SkillLevel.HARD -> {
+                binding.btnDiffEasy.setBackgroundResource(R.drawable.bg_diff_easy_inactive)
+                binding.btnDiffMedium.setBackgroundResource(R.drawable.bg_diff_med_inactive)
+                binding.btnDiffHard.setBackgroundResource(R.drawable.bg_diff_hard_active)
+                binding.tvDiffDesc.text = "Bot rất nhanh và chính xác"
+            }
         }
 
         val hasBot = viewModel.getRandomBotForSelectedDifficulty() != null
@@ -121,7 +139,7 @@ class PvELobbyFragment : Fragment() {
         if (history.isEmpty()) {
             val emptyView = TextView(requireContext()).apply {
                 text = "Hãy thử đấu với Bot!"
-                setTextColor(requireContext().getColor(R.color.text_slate_600))
+                setTextColor(ContextCompat.getColor(requireContext(), R.color.text_slate_600))
                 textSize = 14f
                 typeface = android.graphics.Typeface.MONOSPACE
                 setPadding(0, 32, 0, 32)
@@ -145,9 +163,9 @@ class PvELobbyFragment : Fragment() {
             }
 
             val badgeText = if (rec.result == "win") "THẮNG" else if (rec.result == "draw") "HÒA" else "THUA"
-            val badgeColor = if (rec.result == "win") requireContext().getColor(R.color.green_primary)
-            else if (rec.result == "draw") requireContext().getColor(R.color.yellow_primary)
-            else requireContext().getColor(R.color.red_primary)
+            val badgeColor = if (rec.result == "win") ContextCompat.getColor(requireContext(), R.color.green_primary)
+            else if (rec.result == "draw") ContextCompat.getColor(requireContext(), R.color.yellow_primary)
+            else ContextCompat.getColor(requireContext(), R.color.red_primary)
 
             val badge = TextView(requireContext()).apply {
                 text = badgeText
@@ -162,16 +180,10 @@ class PvELobbyFragment : Fragment() {
                 setPadding(12, 4, 12, 4)
             }
 
-            val botSkillLabel = when (rec.opponentSkillLevel?.lowercase()) {
-                "easy" -> "Dễ"
-                "medium" -> "Trung bình"
-                "hard" -> "Khó"
-                else -> ""
-            }
-            val botLabel = if (botSkillLabel.isNotEmpty()) "Bot – $botSkillLabel" else "Bot"
+            val botLabel = formatBotOpponentLabel(rec.opponentSkillLevel, rec.opponentUsername)
             val detailText = TextView(requireContext()).apply {
                 text = "$botLabel${if (rec.myGuesses > 0) " · ${rec.myGuesses} lượt" else ""}"
-                setTextColor(requireContext().getColor(R.color.text_slate_400))
+                setTextColor(ContextCompat.getColor(requireContext(), R.color.text_slate_400))
                 textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f).apply {
@@ -181,14 +193,14 @@ class PvELobbyFragment : Fragment() {
 
             val timeText = TextView(requireContext()).apply {
                 text = formatTime(rec.myTime)
-                setTextColor(requireContext().getColor(R.color.text_slate_400))
+                setTextColor(ContextCompat.getColor(requireContext(), R.color.text_slate_400))
                 textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
             }
 
             val scoreText = TextView(requireContext()).apply {
                 text = String.format(Locale.US, "+%.1fđ", rec.score)
-                setTextColor(requireContext().getColor(R.color.yellow_primary))
+                setTextColor(ContextCompat.getColor(requireContext(), R.color.yellow_primary))
                 textSize = 12f
                 typeface = android.graphics.Typeface.MONOSPACE
                 layoutParams = LinearLayout.LayoutParams(
@@ -218,5 +230,32 @@ class PvELobbyFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        fun formatBotOpponentLabel(skillLevel: String?, opponentUsername: String? = null): String {
+            val normalizedSkill = skillLevel?.trim()?.takeIf { it.isNotBlank() && !it.equals("none", ignoreCase = true) }
+            val effectiveSkillLevel = normalizedSkill ?: run {
+                val botSkill = com.example.wordlebattle.data.repository.BotRepository.getDifficultyForBot(opponentUsername)?.name?.lowercase()
+                if (botSkill != null) {
+                    botSkill
+                } else {
+                    val uname = opponentUsername?.lowercase()?.trim() ?: ""
+                    when {
+                        uname.contains("khó") || uname.contains("hard") -> "hard"
+                        uname.contains("trung bình") || uname.contains("medium") -> "medium"
+                        uname.contains("dễ") || uname.contains("easy") -> "easy"
+                        else -> null
+                    }
+                }
+            }
+            val botSkillLabel = when (effectiveSkillLevel?.lowercase()?.trim()) {
+                "easy" -> "Dễ"
+                "medium" -> "Trung bình"
+                "hard" -> "Khó"
+                else -> ""
+            }
+            return if (botSkillLabel.isNotEmpty()) "Bot - $botSkillLabel" else "Bot"
+        }
     }
 }

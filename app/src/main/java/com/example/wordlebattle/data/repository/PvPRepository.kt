@@ -1,11 +1,11 @@
 package com.example.wordlebattle.data.repository
 
-import com.example.wordlebattle.data.model.BotPlayer
+import com.example.wordlebattle.data.model.OnlinePlayer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 interface PvPRepository {
-    fun getOnlinePlayers(): Flow<List<BotPlayer>>
+    fun getOnlinePlayers(): Flow<List<OnlinePlayer>>
     suspend fun sendInvite(targetId: String): Result<Unit>
     suspend fun cancelInvite(targetId: String)
     suspend fun acceptInvite(fromId: String): Result<Unit>
@@ -13,7 +13,7 @@ interface PvPRepository {
 }
 
 class LocalPvPRepositoryImpl : PvPRepository {
-    override fun getOnlinePlayers(): Flow<List<BotPlayer>> {
+    override fun getOnlinePlayers(): Flow<List<OnlinePlayer>> {
         // Pure clean interface stub for local prototype without mock network or fake bots.
         // Will be swapped for TcpPvPRepositoryImpl when TCP Server is integrated.
         return flowOf(emptyList())

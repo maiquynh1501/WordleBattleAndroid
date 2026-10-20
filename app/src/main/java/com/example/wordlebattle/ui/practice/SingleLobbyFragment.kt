@@ -42,6 +42,7 @@ class SingleLobbyFragment : Fragment() {
         }
 
         binding.btnPlay.setOnClickListener {
+            com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
             val args = bundleOf(
                 "gameType" to "practice",
                 "opponentId" to null
@@ -51,6 +52,12 @@ class SingleLobbyFragment : Fragment() {
 
         observeViewModel()
         viewModel.loadPlayer()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.loadPlayer()
+        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
     }
 
     private fun observeViewModel() {
@@ -65,6 +72,20 @@ class SingleLobbyFragment : Fragment() {
                         binding.tvStatGames.text = history.size.toString()
                         binding.tvStatWins.text = wins.size.toString()
                         binding.tvStatBestTime.text = if (bestTime != null) formatTime(bestTime) else "—"
+
+                        val avgGuesses = if (wins.isNotEmpty()) {
+                            val validWins = wins.filter { it.myGuesses > 0 }
+                            if (validWins.isNotEmpty()) {
+                                String.format(Locale.US, "%.1f", validWins.sumOf { it.myGuesses }.toDouble() / wins.size)
+                            } else null
+                        } else null
+
+                        if (avgGuesses != null) {
+                            binding.cardAvgGuesses.visibility = View.VISIBLE
+                            binding.tvAvgGuessesVal.text = avgGuesses
+                        } else {
+                            binding.cardAvgGuesses.visibility = View.GONE
+                        }
 
                         binding.tvHistoryHeader.text = if (history.isNotEmpty()) {
                             "LỊCH SỬ GẦN ĐÂY (${history.size} ván)"
@@ -111,7 +132,7 @@ class SingleLobbyFragment : Fragment() {
             val badge = TextView(requireContext()).apply {
                 text = if (isWin) "THẮNG" else "THUA"
                 setTextColor(if (isWin) requireContext().getColor(R.color.indigo_primary) else requireContext().getColor(R.color.red_primary))
-                setBackgroundResource(if (isWin) R.drawable.bg_badge_pve else R.drawable.bg_error_box)
+                setBackgroundResource(if (isWin) R.drawable.bg_badge_practice else R.drawable.bg_error_box)
                 textSize = 10f
                 typeface = android.graphics.Typeface.MONOSPACE
                 setPadding(12, 4, 12, 4)
