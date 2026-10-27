@@ -5,24 +5,18 @@
     <color name="bg_card_alt">#0d0d14</color>
     <color name="border_subtle">#1a1a24</color>
     <color name="border_active">#2a2a3a</color>
-    <color name="tile_active_border">#4a4a6a</color>
     
     <color name="green_primary">#22c55e</color>
-    <color name="green_dark">#15803d</color>
     <color name="green_bg_subtle">#1a22c55e</color>
 
     <color name="yellow_primary">#eab308</color>
-    <color name="yellow_dark">#ca8a04</color>
     <color name="yellow_bg_subtle">#1aeab308</color>
 
     <color name="indigo_primary">#818cf8</color>
-    <color name="indigo_dark">#4f46e5</color>
-    <color name="indigo_bg_subtle">#1a818cf8</color>
 
     <color name="red_primary">#ef4444</color>
     <color name="red_bg_subtle">#1aef4444</color>
 
-    <color name="tile_absent">#374151</color>
     <color name="text_white">#ffffff</color>
     <color name="text_slate_300">#cbd5e1</color>
     <color name="text_slate_400">#94a3b8</color>

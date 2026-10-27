@@ -42,7 +42,6 @@ class SingleLobbyFragment : Fragment() {
         }
 
         binding.btnPlay.setOnClickListener {
-            com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
             val args = bundleOf(
                 "gameType" to "practice",
                 "opponentId" to null
@@ -51,13 +50,11 @@ class SingleLobbyFragment : Fragment() {
         }
 
         observeViewModel()
-        viewModel.loadPlayer()
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.loadPlayer()
-        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
     }
 
     private fun observeViewModel() {

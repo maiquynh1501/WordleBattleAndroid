@@ -18,7 +18,7 @@ class ScoreAuditClientTest {
             result = "win",
             guesses = 5,
             timeSeconds = 68.569,
-            opponentUsername = "Rookie99",
+            opponentUsername = "Bot - Dễ",
             matchId = "test-match-123"
         )
 
@@ -45,7 +45,7 @@ class ScoreAuditClientTest {
         assertFalse("payloadStr must not start with '\"'", payloadStr.startsWith("\""))
         assertTrue("payloadStr must contain result=win", payloadStr.contains("\"result\":\"win\""))
         assertTrue("payloadStr must contain guesses=5", payloadStr.contains("\"guesses\":5"))
-        assertTrue("payloadStr must contain opponentUsername", payloadStr.contains("\"opponentUsername\":\"Rookie99\""))
+        assertTrue("payloadStr must contain opponentUsername", payloadStr.contains("\"opponentUsername\":\"Bot - Dễ\""))
         assertTrue("payloadStr must contain matchId", payloadStr.contains("\"matchId\":\"test-match-123\""))
 
         // Wrap into Message
@@ -60,7 +60,7 @@ class ScoreAuditClientTest {
         assertEquals("win", decodedPayload.result)
         assertEquals(5, decodedPayload.guesses)
         assertEquals(68.569, decodedPayload.timeSeconds, 0.001)
-        assertEquals("Rookie99", decodedPayload.opponentUsername)
+        assertEquals("Bot - Dễ", decodedPayload.opponentUsername)
         assertEquals("test-match-123", decodedPayload.matchId)
     }
 

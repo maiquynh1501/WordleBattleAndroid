@@ -5,17 +5,16 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-import com.example.wordlebattle.data.model.PlayerEntity
 
 @Dao
 interface PlayerDao {
-    @Query("SELECT * FROM players")
+    @Query("SELECT * FROM tblPlayer")
     suspend fun getAllPlayers(): List<PlayerEntity>
 
-    @Query("SELECT * FROM players WHERE id = :id LIMIT 1")
+    @Query("SELECT * FROM tblPlayer WHERE id = :id LIMIT 1")
     suspend fun getPlayerById(id: String): PlayerEntity?
 
-    @Query("SELECT * FROM players WHERE LOWER(username) = LOWER(:username) LIMIT 1")
+    @Query("SELECT * FROM tblPlayer WHERE LOWER(username) = LOWER(:username) LIMIT 1")
     suspend fun getPlayerByUsername(username: String): PlayerEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -24,10 +23,10 @@ interface PlayerDao {
     @Update
     suspend fun updatePlayer(player: PlayerEntity)
 
-    @Query("UPDATE players SET pvpScore = :pvpScore, pveScore = :pveScore, totalScore = :totalScore, isScoreSynced = :isSynced WHERE id = :id")
+    @Query("UPDATE tblPlayer SET pvpScore = :pvpScore, pveScore = :pveScore, totalScore = :totalScore, isScoreSynced = :isSynced WHERE id = :id")
     suspend fun updateScores(id: String, pvpScore: Double, pveScore: Double, totalScore: Double, isSynced: Boolean = true)
 
-    @Query("DELETE FROM players WHERE id = :id")
+    @Query("DELETE FROM tblPlayer WHERE id = :id")
     suspend fun deletePlayerById(id: String)
 }
 

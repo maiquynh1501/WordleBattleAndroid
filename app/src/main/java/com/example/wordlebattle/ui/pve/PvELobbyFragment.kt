@@ -1,5 +1,6 @@
 package com.example.wordlebattle.ui.pve
 
+import com.example.wordlebattle.data.controller.ClientController
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -41,15 +42,11 @@ class PvELobbyFragment : Fragment() {
 
         setupListeners()
         observeViewModel()
-        viewModel.loadPlayer()
-        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().fetchHistory()
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.loadPlayer()
-        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().fetchHistory()
-        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
     }
 
     private fun setupListeners() {
@@ -62,18 +59,15 @@ class PvELobbyFragment : Fragment() {
         binding.btnDiffHard.setOnClickListener { viewModel.setDifficulty(SkillLevel.HARD) }
 
         binding.btnPlay.setOnClickListener {
-            val bot = viewModel.getRandomBotForSelectedDifficulty()
-            if (bot != null) {
-                com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
-                val args = bundleOf(
-                    "gameType" to "pve",
-                    "opponentId" to bot.id,
-                    "opponentUsername" to bot.username,
-                    "opponentScore" to bot.totalScore,
-                    "opponentSkill" to bot.skillLevel.name
-                )
-                findNavController().navigate(R.id.action_pvELobbyFragment_to_gameFragment, args)
-            }
+            val bot = ClientController.getBotForSkill(viewModel.difficulty.value)
+            val args = bundleOf(
+                "gameType" to "pve",
+                "opponentId" to bot.id,
+                "opponentUsername" to bot.username,
+                "opponentScore" to bot.totalScore,
+                "opponentSkill" to bot.skillLevel.name
+            )
+            findNavController().navigate(R.id.action_pvELobbyFragment_to_gameFragment, args)
         }
     }
 
@@ -128,10 +122,6 @@ class PvELobbyFragment : Fragment() {
                 binding.tvDiffDesc.text = "Bot rất nhanh và chính xác"
             }
         }
-
-        val hasBot = viewModel.getRandomBotForSelectedDifficulty() != null
-        binding.btnPlay.isEnabled = hasBot
-        binding.btnPlay.alpha = if (hasBot) 1.0f else 0.5f
     }
 
     private fun renderHistoryList(history: List<GameRecord>) {
@@ -236,7 +226,7 @@ class PvELobbyFragment : Fragment() {
         fun formatBotOpponentLabel(skillLevel: String?, opponentUsername: String? = null): String {
             val normalizedSkill = skillLevel?.trim()?.takeIf { it.isNotBlank() && !it.equals("none", ignoreCase = true) }
             val effectiveSkillLevel = normalizedSkill ?: run {
-                val botSkill = com.example.wordlebattle.data.repository.BotRepository.getDifficultyForBot(opponentUsername)?.name?.lowercase()
+                val botSkill = ClientController.getDifficultyForBot(opponentUsername)?.name?.lowercase()
                 if (botSkill != null) {
                     botSkill
                 } else {

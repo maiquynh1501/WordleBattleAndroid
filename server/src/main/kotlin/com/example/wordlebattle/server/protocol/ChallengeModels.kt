@@ -35,12 +35,6 @@ data class OpponentDto(
 )
 
 @Serializable
-data class MatchReadyPayload(
-    val matchId: String,
-    val opponent: OpponentDto
-)
-
-@Serializable
 data class CancelInvitePayload(
     val fromId: String = "",
     val targetId: String = ""

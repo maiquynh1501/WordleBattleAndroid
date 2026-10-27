@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import androidx.fragment.app.Fragment
@@ -46,8 +45,12 @@ class PvPLobbyFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         setupListeners()
+        childFragmentManager.setFragmentResultListener(ChallengeConfirmDialog.REQUEST_KEY, viewLifecycleOwner) { _, result ->
+            val playerId = result.getString(ChallengeConfirmDialog.RESULT_PLAYER_ID) ?: return@setFragmentResultListener
+            showCustomToast("Đã gửi lời mời tới ${result.getString(ChallengeConfirmDialog.RESULT_USERNAME)}...")
+            viewModel.sendInvite(playerId)
+        }
         observeViewModel()
-        viewModel.loadData()
     }
 
     override fun onResume() {
@@ -79,7 +82,7 @@ class PvPLobbyFragment : Fragment() {
                 launch {
                     viewModel.pvpHistory.collect { pvpHistory ->
                         val wins = pvpHistory.filter { it.result == "win" }
-                        val serverPvp = viewModel.pvpRepository.selfPvpScore.value
+                        val serverPvp = viewModel.controller.selfPvpScore.value
                         val player = viewModel.playerState.value
                         val pvpScore = serverPvp ?: if (player?.isScoreSynced == true) player.pvpScore else null
 
@@ -97,7 +100,7 @@ class PvPLobbyFragment : Fragment() {
                     }
                 }
                 launch {
-                    viewModel.pvpRepository.selfPvpScore.collect { serverPvp ->
+                    viewModel.controller.selfPvpScore.collect { serverPvp ->
                         if (serverPvp != null) {
                             binding.tvStatScore.text = String.format(Locale.US, "%.1f", serverPvp)
                         } else {
@@ -108,7 +111,7 @@ class PvPLobbyFragment : Fragment() {
                 }
                 launch {
                     viewModel.playerState.collect { player ->
-                        if (viewModel.pvpRepository.selfPvpScore.value == null) {
+                        if (viewModel.controller.selfPvpScore.value == null) {
                             binding.tvStatScore.text = if (player?.isScoreSynced == true) String.format(Locale.US, "%.1f", player.pvpScore) else "--"
                         }
                     }
@@ -153,7 +156,6 @@ class PvPLobbyFragment : Fragment() {
                 }
                 launch {
                     viewModel.inviteResult.collect { result ->
-                        println("[PvPLobbyFragment] Received inviteResult: targetId=${result.targetId}, accepted=${result.accepted}, reason=${result.reason}")
                         if (!result.accepted) {
                             val reasonText = when (result.reason) {
                                 "target_busy" -> "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)."
@@ -177,38 +179,8 @@ class PvPLobbyFragment : Fragment() {
 
     private fun showChallengeConfirmDialog(player: OnlinePlayer) {
         if (viewModel.lobbyStatus.value != LobbyStatus.IDLE) return
-
-        val dialogView = layoutInflater.inflate(R.layout.dialog_challenge_confirm, null)
-        val tvAvatar = dialogView.findViewById<TextView>(R.id.tv_confirm_avatar)
-        val tvTitle = dialogView.findViewById<TextView>(R.id.tv_confirm_title)
-        val tvSubtitle = dialogView.findViewById<TextView>(R.id.tv_confirm_subtitle)
-        val btnCancel = dialogView.findViewById<TextView>(R.id.btn_confirm_cancel)
-        val btnSend = dialogView.findViewById<TextView>(R.id.btn_confirm_send)
-
-        tvAvatar.text = player.username.firstOrNull()?.uppercase() ?: "?"
-        tvTitle.text = "Thách đấu ${player.username}?"
-
-        val scoreFormatted = String.format(Locale.US, "%.1f", player.pvpScore)
-        tvSubtitle.text = "${scoreFormatted}đ"
-        tvSubtitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.green_primary))
-
-        val dialog = AlertDialog.Builder(requireContext())
-            .setView(dialogView)
-            .create()
-
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-
-        btnCancel.setOnClickListener {
-            dialog.dismiss()
-        }
-
-        btnSend.setOnClickListener {
-            dialog.dismiss()
-            showCustomToast("Đã gửi lời mời tới ${player.username}...")
-            viewModel.sendInvite(player.id)
-        }
-
-        dialog.show()
+        if (childFragmentManager.findFragmentByTag(ChallengeConfirmDialog.TAG) != null) return
+        ChallengeConfirmDialog.newInstance(player).show(childFragmentManager, ChallengeConfirmDialog.TAG)
     }
 
     private fun showCustomToast(message: String) {

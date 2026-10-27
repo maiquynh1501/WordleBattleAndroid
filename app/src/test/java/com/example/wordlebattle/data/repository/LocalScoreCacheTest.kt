@@ -4,7 +4,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.wordlebattle.data.local.AppDatabase
 import com.example.wordlebattle.data.model.GameRecord
 import com.example.wordlebattle.data.model.Player
-import com.example.wordlebattle.data.model.PlayerEntity
+import com.example.wordlebattle.data.local.PlayerEntity
 import com.example.wordlebattle.data.network.LoginResponsePayload
 import com.example.wordlebattle.data.network.RegisterResponsePayload
 import kotlinx.serialization.json.Json
@@ -38,6 +38,27 @@ class LocalScoreCacheTest {
         assertTrue(executedSqlList.any { it.contains("ALTER TABLE players ADD COLUMN pveScore REAL NOT NULL DEFAULT 0.0") })
         assertTrue(executedSqlList.any { it.contains("ALTER TABLE players ADD COLUMN isScoreSynced INTEGER NOT NULL DEFAULT 0") })
         assertFalse("Migration must never drop table or use destructive migration", executedSqlList.any { it.contains("DROP TABLE") })
+    }
+
+    @Test
+    fun testRoomMigration4To5_RenamesTablesToTblNamesWithoutDroppingData() {
+        val executedSqlList = mutableListOf<String>()
+        val fakeDb = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java)
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executedSqlList.add(args[0] as String)
+            }
+            null
+        } as SupportSQLiteDatabase
+
+        AppDatabase.MIGRATION_4_5.migrate(fakeDb)
+
+        assertEquals(
+            listOf("ALTER TABLE players RENAME TO tblPlayer", "ALTER TABLE game_records RENAME TO tblGameRecord"),
+            executedSqlList
+        )
     }
 
     // Case 3: Score cache receives authoritative values from login response

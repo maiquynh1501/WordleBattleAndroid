@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.util.UUID
 
-@Entity(tableName = "game_records")
+@Entity(tableName = "tblGameRecord")
 data class GameRecord(
     @PrimaryKey
     val id: String = UUID.randomUUID().toString(),

@@ -11,7 +11,7 @@ import android.view.LayoutInflater
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.wordlebattle.R
-import com.example.wordlebattle.data.model.GuessResult
+import com.example.wordlebattle.data.dictionary.GuessResult
 import com.example.wordlebattle.data.model.TileStatus
 
 class BoardView @JvmOverloads constructor(

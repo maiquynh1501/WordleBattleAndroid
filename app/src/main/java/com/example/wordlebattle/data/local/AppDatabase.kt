@@ -7,9 +7,8 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.wordlebattle.data.model.GameRecord
-import com.example.wordlebattle.data.model.PlayerEntity
 
-@Database(entities = [PlayerEntity::class, GameRecord::class], version = 3, exportSchema = false)
+@Database(entities = [PlayerEntity::class, GameRecord::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun playerDao(): PlayerDao
     abstract fun gameRecordDao(): GameRecordDao
@@ -34,6 +33,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Old named bots in PvE history -> unnamed per-difficulty bots
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                renameLegacyBots(db, "Bot - Dễ", "bot_easy", "easy", "'rookie99', 'noobplayer'")
+                renameLegacyBots(db, "Bot - Trung bình", "bot_medium", "medium", "'lexibot', 'alphaguesser'")
+                renameLegacyBots(db, "Bot - Khó", "bot_hard", "hard", "'wordmaster', 'quicktyper'")
+            }
+
+            private fun renameLegacyBots(db: SupportSQLiteDatabase, name: String, id: String, skill: String, oldNames: String) {
+                db.execSQL(
+                    "UPDATE game_records SET opponentUsername = ?, opponentId = ?, opponentSkillLevel = ? " +
+                        "WHERE mode = 'pve' AND LOWER(opponentUsername) IN ($oldNames)",
+                    arrayOf(name, id, skill)
+                )
+            }
+        }
+
+        // Table names follow the textbook convention tblXxx
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE players RENAME TO tblPlayer")
+                db.execSQL("ALTER TABLE game_records RENAME TO tblGameRecord")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -41,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "wordle_battle_db"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
                 INSTANCE = instance
                 instance

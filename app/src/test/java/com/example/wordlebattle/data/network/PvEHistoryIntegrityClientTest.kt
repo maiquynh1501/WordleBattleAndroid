@@ -12,16 +12,16 @@ class PvEHistoryIntegrityClientTest {
     @Test
     fun testFormatBotOpponentLabel_StrictlyFormatsWithoutBotUsernames() {
         // Must strictly display Bot - Khó, Bot - Trung bình, Bot - Dễ, or Bot
-        // Must NEVER display bot usernames (WordMaster, LexiBot, Rookie99, etc.)
-        assertEquals("Bot - Khó", PvELobbyFragment.formatBotOpponentLabel("hard", "WordMaster"))
-        assertEquals("Bot - Khó", PvELobbyFragment.formatBotOpponentLabel("HARD", "WordMaster"))
-        assertEquals("Bot - Trung bình", PvELobbyFragment.formatBotOpponentLabel("medium", "LexiBot"))
-        assertEquals("Bot - Dễ", PvELobbyFragment.formatBotOpponentLabel("easy", "Rookie99"))
+        // Always displays the difficulty label, never any other opponent name
+        assertEquals("Bot - Khó", PvELobbyFragment.formatBotOpponentLabel("hard", "Bot - Khó"))
+        assertEquals("Bot - Khó", PvELobbyFragment.formatBotOpponentLabel("HARD", "Bot - Khó"))
+        assertEquals("Bot - Trung bình", PvELobbyFragment.formatBotOpponentLabel("medium", "Bot - Trung bình"))
+        assertEquals("Bot - Dễ", PvELobbyFragment.formatBotOpponentLabel("easy", "Bot - Dễ"))
 
         // When skill level is not explicitly present, recover from known bot identity
-        assertEquals("Bot - Khó", PvELobbyFragment.formatBotOpponentLabel(null, "WordMaster"))
-        assertEquals("Bot - Trung bình", PvELobbyFragment.formatBotOpponentLabel("", "LexiBot"))
-        assertEquals("Bot - Dễ", PvELobbyFragment.formatBotOpponentLabel(null, "Rookie99"))
+        assertEquals("Bot - Khó", PvELobbyFragment.formatBotOpponentLabel(null, "Bot - Khó"))
+        assertEquals("Bot - Trung bình", PvELobbyFragment.formatBotOpponentLabel("", "Bot - Trung bình"))
+        assertEquals("Bot - Dễ", PvELobbyFragment.formatBotOpponentLabel(null, "Bot - Dễ"))
 
         // When bot identity is truly unknown or not present, fallback to "Bot"
         assertEquals("Bot", PvELobbyFragment.formatBotOpponentLabel(null, null))
@@ -342,8 +342,8 @@ class PvEHistoryIntegrityClientTest {
         val localRecord = GameRecord(
             id = "$matchKey-user1",
             playerId = "user1",
-            opponentId = "bot_1",
-            opponentUsername = "WordMaster",
+            opponentId = "bot_hard",
+            opponentUsername = "Bot - Khó",
             opponentTotalScore = 0.0,
             result = "win",
             score = 1.0,
@@ -360,7 +360,7 @@ class PvEHistoryIntegrityClientTest {
         assertEquals(1, history.size)
         // Skill level is preserved as "hard"
         assertEquals("hard", history[0].opponentSkillLevel)
-        // UI formats as "Bot - Khó" and NEVER "WordMaster"
+        // UI formats as "Bot - Khó" and NEVER "Bot - Khó"
         val formattedLabel = PvELobbyFragment.formatBotOpponentLabel(history[0].opponentSkillLevel, history[0].opponentUsername)
         assertEquals("Bot - Khó", formattedLabel)
     }

@@ -74,11 +74,9 @@ class ResultBottomSheetFragment(
             binding.btnRematch.visibility = View.GONE
         } else if (isPvp && viewModel != null) {
             binding.btnRematch.setOnClickListener {
-                println("[REMATCH_TRACE] A_CLICK_REMATCH playerId=${viewModel.getPlayerId()} matchId=${viewModel.matchId} opponentId=${viewModel.opponent?.id}")
                 viewModel.requestRematch()
             }
             binding.btnCancelRematch.setOnClickListener {
-                println("[REMATCH_TRACE] CANCEL_REMATCH_CLICK playerId=${viewModel.getPlayerId()} matchId=${viewModel.matchId}")
                 viewModel.cancelRematch()
                 viewModel.leaveMatch()
                 dismissAllowingStateLoss()
@@ -94,7 +92,6 @@ class ResultBottomSheetFragment(
 
         binding.btnBackMenu.setOnClickListener {
             if (isPvp) {
-                println("[REMATCH_TRACE] B_CLICK_BACK_MENU playerId=${viewModel?.getPlayerId()} matchId=${viewModel?.matchId}")
                 viewModel?.leaveMatch()
             }
             dismiss()

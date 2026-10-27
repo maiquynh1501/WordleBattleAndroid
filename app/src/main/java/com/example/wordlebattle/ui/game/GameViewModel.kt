@@ -1,5 +1,6 @@
 package com.example.wordlebattle.ui.game
 
+import com.example.wordlebattle.data.controller.ClientController
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,14 +9,11 @@ import com.example.wordlebattle.data.model.BotPlayer
 import com.example.wordlebattle.data.model.GameOpponent
 import com.example.wordlebattle.data.model.GameRecord
 import com.example.wordlebattle.data.model.GameType
-import com.example.wordlebattle.data.model.GuessResult
+import com.example.wordlebattle.data.dictionary.GuessResult
 import com.example.wordlebattle.data.model.Player
 import com.example.wordlebattle.data.model.SkillLevel
 import com.example.wordlebattle.data.model.TileStatus
 import com.example.wordlebattle.data.network.*
-import com.example.wordlebattle.data.repository.AuthRepository
-import com.example.wordlebattle.data.repository.GameRepository
-import com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,8 +33,7 @@ data class GameResultData(
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
-    private val authRepository = AuthRepository(application)
-    private val gameRepository = GameRepository(application)
+    private val controller = ClientController.getInstance(application)
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _playerState = MutableStateFlow<Player?>(null)
@@ -98,14 +95,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         this.turnStartTime = System.currentTimeMillis()
 
         viewModelScope.launch {
-            _playerState.value = authRepository.getSessionPlayer()
+            _playerState.value = controller.getSessionPlayer()
         }
 
         if (gameType == GameType.PRACTICE) {
-            TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
             startPracticeTimer()
         } else if (gameType == GameType.PVE) {
-            TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
             startTurnTimer()
             startBotLoop()
         }
@@ -124,10 +119,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         this.turnTimer.value = timeoutSeconds
 
         viewModelScope.launch {
-            _playerState.value = authRepository.getSessionPlayer()
+            _playerState.value = controller.getSessionPlayer()
         }
 
-        TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
         startPvpVisualTimer()
         listenToPvpNetworkMessages(matchId)
     }
@@ -166,7 +160,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun listenToPvpNetworkMessages(targetMatchId: String) {
         pvpTcpJob = viewModelScope.launch {
-            TcpSocketClient.getInstance().incomingMessages.collect { msg ->
+            controller.incomingMessages.collect { msg ->
                 handlePvpMessage(msg, targetMatchId)
             }
         }
@@ -248,7 +242,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
                 "OPPONENT_PROGRESS" -> {
                     val payload = json.decodeFromString<OpponentProgressPayload>(msg.payload)
-                    println("[GameViewModel] OPPONENT_PROGRESS received: matchId=${payload.matchId} target=$targetMatchId resultSize=${payload.result.size} count=${payload.opponentGuessCount}")
                     if (payload.matchId != targetMatchId) return
 
                     if (payload.result.isNotEmpty()) {
@@ -263,11 +256,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val maskedWord = if (payload.guess.isNotEmpty()) payload.guess else " ".repeat(tiles.size)
                         val updated = oppGuesses.value + GuessResult(maskedWord, tiles)
-                        println("[GameViewModel] oppGuesses updated to size=${updated.size} tiles=${tiles.map { it.name }}")
                         oppGuesses.value = updated
                     } else {
                         // Fallback: pad with empty rows up to count (no result data)
-                        println("[GameViewModel] OPPONENT_PROGRESS fallback branch: result empty — padding blank rows to ${payload.opponentGuessCount}")
                         var curList = oppGuesses.value
                         while (curList.size < payload.opponentGuessCount) {
                             curList = curList + GuessResult("     ", List(5) { TileStatus.EMPTY })
@@ -290,10 +281,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
                 "REMATCH_RESULT" -> {
                     val payload = json.decodeFromString<RematchResultPayload>(msg.payload)
-                    println("[REMATCH_TRACE] A_RECEIVE_REMATCH_RESULT matchId=${payload.matchId} reason=${payload.reason} accepted=${payload.accepted}")
-                    val before = rematchWaiting.value
                     rematchWaiting.value = false
-                    println("[REMATCH_TRACE] A_HANDLE_REMATCH_RESULT rematchWaitingBefore=$before rematchWaitingAfter=${rematchWaiting.value}")
                     rematchResultEvent.tryEmit(payload)
                     if (!payload.accepted) {
                         val oppName = payload.opponentUsername ?: opponent?.username ?: "Đối thủ"
@@ -327,8 +315,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     timerJob?.cancel()
                     secretWord = payload.secretWord
 
-                    // Use server-assigned playerId from TcpPvPRepositoryImpl, NOT local Room ID
-                    val serverMyId = com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().currentUserId
+                    // Use server-assigned playerId from ClientController, NOT local Room ID
+                    val serverMyId = controller.currentUserId
                     val winner = when {
                         payload.isDraw || payload.reason == "draw" -> "draw"
                         payload.reason == "you_win" || payload.reason == "opponent_disconnected" || payload.reason == "opponent_forfeited" -> "me"
@@ -462,10 +450,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     if (submitting) return
                     submitting = true
                     val mId = matchId ?: return
-                    TcpSocketClient.getInstance().send(
-                        "SUBMIT_GUESS",
-                        SubmitGuessPayload(matchId = mId, guess = input.uppercase())
-                    )
+                    controller.submitGuess(mId, input.uppercase())
                 } else {
                     if (!WordleDictionary.isValidWord(input)) {
                         triggerError("Từ không hợp lệ!")
@@ -561,32 +546,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val mid = matchId ?: return
         rematchWaiting.value = true
         rematchDeclineMsg.value = ""
-        val payload = RematchRequestPayload(matchId = mid)
-        println("[REMATCH_TRACE] SEND REMATCH_REQUEST matchId=$mid")
-        TcpSocketClient.getInstance().send("REMATCH_REQUEST", payload)
+        controller.requestRematch(mid)
     }
 
     fun cancelRematch() {
         val mid = matchId ?: return
         rematchWaiting.value = false
-        val payload = CancelRematchPayload(matchId = mid)
-        TcpSocketClient.getInstance().send("CANCEL_REMATCH", payload)
+        controller.cancelRematch(mid)
     }
 
     fun respondRematch(accept: Boolean) {
         val mid = matchId ?: return
-        val payload = RematchResponsePayload(matchId = mid, accept = accept)
-        TcpSocketClient.getInstance().send("REMATCH_RESPONSE", payload)
+        controller.respondRematch(mid, accept)
     }
 
     fun leaveMatch() {
         val mid = matchId ?: return
         if (gameType == GameType.PVP) {
-            println("[REMATCH_TRACE] B_LEAVE_MATCH matchId=$mid")
             rematchWaiting.value = false
-            val payload = LeaveMatchPayload(matchId = mid)
-            println("[REMATCH_TRACE] SEND LEAVE_MATCH matchId=$mid")
-            TcpSocketClient.getInstance().send("LEAVE_MATCH", payload)
+            controller.leaveMatch(mid)
         }
     }
 
@@ -680,9 +658,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             // Already finalized; if an authoritative serverTotalScore arrives subsequently, update score only
             if (serverTotalScore != null && gameType == GameType.PVP) {
                 viewModelScope.launch {
-                    val p = _playerState.value ?: authRepository.getSessionPlayer()
+                    val p = _playerState.value ?: controller.getSessionPlayer()
                     if (p != null) {
-                        authRepository.syncServerScore(p.username, serverTotalScore)
+                        controller.syncServerScore(p.username, serverTotalScore)
                         _playerState.value = p.copy(totalScore = serverTotalScore)
                     }
                 }
@@ -693,13 +671,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         // Do NOT set player status to idle here: player is still viewing ResultBottomSheetFragment!
         // Transition to idle only happens when player explicitly leaves the result screen.
 
-        val score = calculateScore(winner, myG, myT, oppG, oppT)
+        // Points for this game: practice never scores; PvP / PvE give win 1, draw 0.5, loss 0
+        val score = when {
+            gameType == GameType.PRACTICE -> 0.0
+            winner == "me" -> 1.0
+            winner == "draw" -> 0.5
+            else -> 0.0
+        }
         val currentMatchId = matchId ?: java.util.UUID.randomUUID().toString().also { matchId = it }
 
         viewModelScope.launch {
             var player = _playerState.value
             if (player == null) {
-                player = authRepository.getSessionPlayer()
+                player = controller.getSessionPlayer()
                 _playerState.value = player
             }
             if (player != null) {
@@ -719,7 +703,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()),
                     mode = gameType.toGameMode().toValue(),
                     opponentSkillLevel = (opponent as? BotPlayer)?.skillLevel?.name?.lowercase()
-                        ?: com.example.wordlebattle.data.repository.BotRepository.getDifficultyForBot(opponent?.username)?.name?.lowercase()
+                        ?: ClientController.getDifficultyForBot(opponent?.username)?.name?.lowercase()
                         ?: "none",
                     syncStatus = if (gameType == GameType.PVE) "PENDING" else "SYNCED"
                 )
@@ -728,21 +712,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     null
                 }
-                val updated = gameRepository.saveGameResult(player, record, authoritativeScore)
+                val updated = controller.saveGameResult(player, record, authoritativeScore)
                 _playerState.value = updated
 
                 val pvp = updated.pvpScore
                 if (gameType == GameType.PVE) {
                     val pveResult = if (winner == "me") "win" else if (winner == "draw") "draw" else "loss"
-                    com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().sendPveMatchResult(
+                    controller.sendPveMatchResult(
                         result = pveResult,
                         guesses = myG,
                         timeSeconds = myT,
-                        opponentUsername = opponent?.username ?: "Wordle Bot",
+                        opponentId = opponent?.id ?: "bot",
+                        opponentUsername = opponent?.username ?: "Bot",
+                        opponentGuesses = record.opponentGuesses,
+                        secretWord = secretWord,
                         matchId = currentMatchId
                     )
                 } else if (gameType == GameType.PVP) {
-                    com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().updateSelfScore(updated.totalScore)
+                    controller.updateSelfScore(updated.totalScore)
                 }
             }
         }
@@ -754,19 +741,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun calculateScore(winner: String, myG: Int, myT: Double, oppG: Int, oppT: Double): Double {
-        if (gameType == GameType.PRACTICE) {
-            return 0.0
-        }
-        if (gameType == GameType.PVP || gameType == GameType.PVE) {
-            return when (winner) {
-                "me" -> 1.0
-                "draw" -> 0.5
-                else -> 0.0
-            }
-        }
-        return 0.0
-    }
 
     override fun onCleared() {
         super.onCleared()

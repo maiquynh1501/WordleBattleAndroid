@@ -1,16 +1,15 @@
 package com.example.wordlebattle.server.match
 
-import com.example.wordlebattle.server.auth.AuthService
+import com.example.wordlebattle.server.controller.ServerController
+import com.example.wordlebattle.server.model.PlayerSession
+import com.example.wordlebattle.server.model.MatchStatus
+import com.example.wordlebattle.server.model.MatchSession
 import com.example.wordlebattle.server.auth.LoginRequestPayload
 import com.example.wordlebattle.server.auth.LoginResponsePayload
-import com.example.wordlebattle.server.challenge.ChallengeService
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
-import com.example.wordlebattle.server.db.PostgresMatchHistoryRepository
-import com.example.wordlebattle.server.leaderboard.LeaderboardService
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
-import com.example.wordlebattle.server.network.MessageRouter
 import com.example.wordlebattle.server.protocol.*
 import org.jetbrains.exposed.sql.insert
 import kotlinx.coroutines.CoroutineScope
@@ -34,32 +33,18 @@ import java.util.concurrent.TimeUnit
 
 class MatchServerTest {
 
-    private lateinit var playerRepository: PostgresPlayerRepository
-    private lateinit var matchHistoryRepository: PostgresMatchHistoryRepository
-    private lateinit var leaderboardService: LeaderboardService
-    private lateinit var authService: AuthService
-    private lateinit var connectionManager: ConnectionManager
-    private lateinit var matchSessionManager: MatchSessionManager
-    private lateinit var challengeService: ChallengeService
+    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var matchHistoryRepository: ExposedMatchHistoryRepository
+    private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
     private var testServer: TestTcpServer? = null
 
     class TestTcpServer(
-        authService: AuthService,
-        connectionManager: ConnectionManager,
-        challengeService: ChallengeService,
-        matchSessionManager: MatchSessionManager,
-        playerRepository: PostgresPlayerRepository? = null,
-        matchHistoryRepository: PostgresMatchHistoryRepository? = null,
-        leaderboardService: LeaderboardService? = null
+        private val controller: ServerController
     ) {
         val serverSocket = ServerSocket(0)
         val port: Int = serverSocket.localPort
-        private val router = MessageRouter(
-            authService, connectionManager, challengeService, matchSessionManager,
-            playerRepository, matchHistoryRepository, leaderboardService
-        )
         private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         @Volatile
         private var isRunning = true
@@ -74,11 +59,11 @@ class MatchServerTest {
                             try {
                                 while (true) {
                                     val line = connection.readLine() ?: break
-                                    router.handleMessage(connection, line)
+                                    controller.handleMessage(connection, line)
                                 }
                             } catch (_: Exception) {
                             } finally {
-                                connectionManager.handleDisconnect(connection)
+                                controller.handleDisconnect(connection)
                                 connection.close()
                             }
                         }
@@ -127,40 +112,30 @@ class MatchServerTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:match_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = PostgresPlayerRepository()
-        matchHistoryRepository = PostgresMatchHistoryRepository()
-        leaderboardService = LeaderboardService(playerRepository, matchHistoryRepository)
-        authService = AuthService(playerRepository)
-        connectionManager = ConnectionManager()
-        matchSessionManager = MatchSessionManager(
-            connectionManager = connectionManager,
+        playerRepository = ExposedPlayerRepository()
+        matchHistoryRepository = ExposedMatchHistoryRepository()
+        controller = ServerController(
             playerRepository = playerRepository,
             guessTimeoutSeconds = 2,
             matchHistoryRepository = matchHistoryRepository
         )
-        challengeService = ChallengeService(connectionManager, matchSessionManager)
     }
 
     @After
     fun tearDown() {
         testServer?.stop()
-        matchSessionManager.shutdown()
+        controller.shutdown()
     }
 
     private fun startServer(customTimeoutSec: Int = 2): TestTcpServer {
-        if (customTimeoutSec != matchSessionManager.guessTimeoutSeconds) {
-            matchSessionManager = MatchSessionManager(
-                connectionManager = connectionManager,
-                playerRepository = playerRepository,
+        if (customTimeoutSec != controller.guessTimeoutSeconds) {
+            controller = ServerController(
+            playerRepository = playerRepository,
                 guessTimeoutSeconds = customTimeoutSec,
                 matchHistoryRepository = matchHistoryRepository
             )
-            challengeService.matchSessionManager = matchSessionManager
         }
-        val server = TestTcpServer(
-            authService, connectionManager, challengeService, matchSessionManager,
-            playerRepository, matchHistoryRepository, leaderboardService
-        )
+        val server = TestTcpServer(controller)
         testServer = server
         return server
     }
@@ -215,8 +190,8 @@ class MatchServerTest {
     // ==========================================
 
     @Test
-    fun test1_MatchReadyCreatesMatchSession() {
-        // 1. MATCH_READY creates/initializes MatchSession
+    fun test1_AcceptCreatesMatchSession() {
+        // 1. Accepting an invite creates/initializes MatchSession
         val alice = playerRepository.createPlayer("alice", "pass123")
         val bob = playerRepository.createPlayer("bob", "pass456")
         val server = startServer()
@@ -235,8 +210,8 @@ class MatchServerTest {
 
         assertNotNull("Alice must receive GAME_START", readMessageUntil(clientA, "GAME_START"))
 
-        assertEquals("Match session must be created when invite is accepted", 1, matchSessionManager.getActiveMatchesCount())
-        val sessionA = matchSessionManager.getMatchForPlayer(alice.id)
+        assertEquals("Match session must be created when invite is accepted", 1, controller.getActiveMatchesCount())
+        val sessionA = controller.getMatchForPlayer(alice.id)
         assertNotNull(sessionA)
         assertEquals(MatchStatus.ACTIVE, sessionA?.status)
 
@@ -409,7 +384,7 @@ class MatchServerTest {
         val errPayload = json.decodeFromString<GuessErrorPayload>(errMsg!!.payload)
         assertEquals("invalid_word", errPayload.reason)
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)
+        val session = controller.getMatchForPlayer(alice.id)
         assertEquals("Invalid guess must not consume row", 0, session?.playerA?.guessCount)
 
         clientA.close()
@@ -444,7 +419,7 @@ class MatchServerTest {
         val errPayload = json.decodeFromString<GuessErrorPayload>(errMsg!!.payload)
         assertEquals("invalid_length", errPayload.reason)
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)
+        val session = controller.getMatchForPlayer(alice.id)
         assertEquals("Wrong length guess must not consume row", 0, session?.playerA?.guessCount)
 
         clientA.close()
@@ -479,7 +454,7 @@ class MatchServerTest {
             readMessageUntil(clientA, "GUESS_RESULT")
         }
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)
+        val session = controller.getMatchForPlayer(alice.id)
         assertTrue(session?.playerA?.isFinished == true)
 
         // 7th guess attempted
@@ -514,7 +489,7 @@ class MatchServerTest {
         val gameStartA = readMessageUntil(clientA, "GAME_START")!!
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secretWord = session.secretWord
 
         submitGuess(clientA, matchId, secretWord)
@@ -582,7 +557,7 @@ class MatchServerTest {
         submitGuess(clientB, matchId, "PILOT")
         readMessageUntil(clientB, "GUESS_RESULT")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         assertEquals(2, session.playerA.guessCount)
         assertEquals(1, session.playerB.guessCount)
 
@@ -653,7 +628,7 @@ class MatchServerTest {
         assertEquals(1, payload.guessNumber)
         assertEquals(5, payload.remainingGuesses)
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         assertEquals(1, session.playerA.timedOutCount)
 
         clientA.close()
@@ -681,7 +656,7 @@ class MatchServerTest {
         val gameStartA = readMessageUntil(clientA, "GAME_START")!!
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         // Manually set timedOutCount to 6 to simulate 6 timeouts
         session.playerA.timedOutCount = 6
         session.playerA.failed = true
@@ -753,7 +728,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         // Alice guesses the secret word -> Alice solves and match finishes immediately
@@ -800,7 +775,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         submitGuess(clientA, matchId, secret)
@@ -839,7 +814,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         submitGuess(clientA, matchId, secret)
@@ -847,9 +822,9 @@ class MatchServerTest {
 
         readMessageUntil(clientA, "MATCH_END")
 
-        assertEquals("Active matches must be 0 after cleanup", 0, matchSessionManager.getActiveMatchesCount())
-        assertNull(matchSessionManager.getMatchForPlayer(alice.id))
-        assertNull(matchSessionManager.getMatchForPlayer(bob.id))
+        assertEquals("Active matches must be 0 after cleanup", 0, controller.getActiveMatchesCount())
+        assertNull(controller.getMatchForPlayer(alice.id))
+        assertNull(controller.getMatchForPlayer(bob.id))
 
         clientA.close()
         clientB.close()
@@ -877,10 +852,10 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         submitGuess(clientA, matchId, secret)
@@ -888,15 +863,15 @@ class MatchServerTest {
         assertNotNull(readMessageUntil(clientA, "MATCH_END"))
 
         // With post-match result screen presence, players remain busy until leaving
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         leaveMatch(clientA, matchId)
         leaveMatch(clientB, matchId)
         Thread.sleep(100)
 
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -924,7 +899,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val sessionBefore = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val sessionBefore = controller.getMatchForPlayer(alice.id)!!
         val guess1 = if (sessionBefore.secretWord.equals("CRANE", ignoreCase = true)) "SLATE" else "CRANE"
         val guess2 = if (sessionBefore.secretWord.equals("MODEL", ignoreCase = true)) "AUDIO" else "MODEL"
 
@@ -945,7 +920,7 @@ class MatchServerTest {
         assertNotNull("Alice must receive first GUESS_RESULT", readMessageUntil(clientA, "GUESS_RESULT"))
         assertNotNull("Alice must receive second GUESS_RESULT", readMessageUntil(clientA, "GUESS_RESULT"))
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)
+        val session = controller.getMatchForPlayer(alice.id)
         // Both guesses must be cleanly serialized and recorded (or rejected if invalid)
         assertNotNull(session)
         assertEquals(2, session?.playerA?.guessCount)
@@ -979,7 +954,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         // Alice guesses correct word on attempt 1
@@ -1007,16 +982,16 @@ class MatchServerTest {
         assertFalse(payloadA.opponentSolved)
 
         // Match must be cleaned up from active matches
-        assertNull("Match must be removed from active matches", matchSessionManager.getMatchForPlayer(alice.id))
-        assertNull("Match must be removed from active matches", matchSessionManager.getMatchForPlayer(bob.id))
+        assertNull("Match must be removed from active matches", controller.getMatchForPlayer(alice.id))
+        assertNull("Match must be removed from active matches", controller.getMatchForPlayer(bob.id))
 
         // Authoritative Server DB scores: Alice = 1.0, Bob = 0.0
         assertEquals(1.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
         assertEquals(0.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // PlayerSession scores: Alice = 1.0, Bob = 0.0
-        assertEquals(1.0, connectionManager.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(0.0, connectionManager.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.0, controller.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
 
         clientA.close()
         clientB.close()
@@ -1071,8 +1046,8 @@ class MatchServerTest {
         assertEquals(0.5, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Draw awards +0.5 to both in Session
-        assertEquals(0.5, connectionManager.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(0.5, connectionManager.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.5, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.5, controller.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
 
         clientA.close()
         clientB.close()
@@ -1110,7 +1085,7 @@ class MatchServerTest {
         // Bob wins +1.0 in DB and session, Alice gets +0.0
         assertEquals(1.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
         assertEquals(0.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(1.0, connectionManager.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, controller.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
 
         clientB.close()
     }
@@ -1136,7 +1111,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         // Alice wins
@@ -1167,29 +1142,29 @@ class MatchServerTest {
         val bob = playerRepository.createPlayer("bob_p1_5", "pass456")
 
         // Match 1: Alice wins (+1.0)
-        val match1 = matchSessionManager.createMatch(
+        val match1 = controller.createMatch(
             matchId = "m1",
             playerAId = alice.id, playerAUsername = alice.username, playerATotalScore = 0.0,
             playerBId = bob.id, playerBUsername = bob.username, playerBTotalScore = 0.0,
             customSecretWord = "WORLD"
         )
-        matchSessionManager.submitGuess(alice.id, json.encodeToString(SubmitGuessPayload("m1", "WORLD")))
+        controller.submitGuess(alice.id, json.encodeToString(SubmitGuessPayload("m1", "WORLD")))
         assertEquals(1.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
         assertEquals(0.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Match 2: Bob wins (+1.0)
-        val match2 = matchSessionManager.createMatch(
+        val match2 = controller.createMatch(
             matchId = "m2",
             playerAId = alice.id, playerAUsername = alice.username, playerATotalScore = 1.0,
             playerBId = bob.id, playerBUsername = bob.username, playerBTotalScore = 0.0,
             customSecretWord = "HOUSE"
         )
-        matchSessionManager.submitGuess(bob.id, json.encodeToString(SubmitGuessPayload("m2", "HOUSE")))
+        controller.submitGuess(bob.id, json.encodeToString(SubmitGuessPayload("m2", "HOUSE")))
         assertEquals(1.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
         assertEquals(1.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Match 3: Draw (both +0.5)
-        val match3 = matchSessionManager.createMatch(
+        val match3 = controller.createMatch(
             matchId = "m3",
             playerAId = alice.id, playerAUsername = alice.username, playerATotalScore = 1.0,
             playerBId = bob.id, playerBUsername = bob.username, playerBTotalScore = 1.0,
@@ -1198,10 +1173,10 @@ class MatchServerTest {
         // 6 wrong guesses each
         val wrongGuesses = listOf("CRANE", "MODEL", "GHOST", "PLANT", "BRICK", "STONE")
         for (g in wrongGuesses) {
-            matchSessionManager.submitGuess(alice.id, json.encodeToString(SubmitGuessPayload("m3", g)))
+            controller.submitGuess(alice.id, json.encodeToString(SubmitGuessPayload("m3", g)))
         }
         for (g in wrongGuesses) {
-            matchSessionManager.submitGuess(bob.id, json.encodeToString(SubmitGuessPayload("m3", g)))
+            controller.submitGuess(bob.id, json.encodeToString(SubmitGuessPayload("m3", g)))
         }
         // Cumulative scores: Alice = 1.0 + 0.5 = 1.5, Bob = 1.0 + 0.5 = 1.5
         assertEquals(1.5, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
@@ -1229,7 +1204,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         // Race: submit correct guess on thread 1 and disconnect on thread 2 concurrently
@@ -1240,7 +1215,7 @@ class MatchServerTest {
         }
         val t2 = Thread {
             // Concurrently invoke disconnect on player A
-            matchSessionManager.onPlayerDisconnected(alice.id)
+            controller.onPlayerDisconnected(alice.id)
             latch.countDown()
         }
 
@@ -1295,7 +1270,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(aliceId)!!
+        val session = controller.getMatchForPlayer(aliceId)!!
         val secret = session.secretWord
 
         submitGuess(clientA, matchId, secret)
@@ -1338,7 +1313,7 @@ class MatchServerTest {
         assertEquals("opponent_left", resultPayload.reason)
 
         // Pending rematch is removed
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         clientA.close()
         clientB.close()
@@ -1376,7 +1351,7 @@ class MatchServerTest {
         assertEquals("opponent_left", resultPayload.reason)
 
         // Pending rematch is removed
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         clientA.close()
         clientB.close()
@@ -1403,12 +1378,12 @@ class MatchServerTest {
         Thread.sleep(100)
 
         // No pending rematch and finishedMatch cleaned up
-        assertNull(matchSessionManager.pendingRematches[matchId])
-        assertNull(matchSessionManager.finishedMatches[matchId])
+        assertNull(controller.pendingRematches[matchId])
+        assertNull(controller.finishedMatches[matchId])
 
         // Both still connected and idle
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -1443,7 +1418,7 @@ class MatchServerTest {
         assertEquals("cancelled", payload.reason)
 
         // No pending rematch
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         clientA.close()
         clientB.close()
@@ -1512,7 +1487,7 @@ class MatchServerTest {
         Thread.sleep(50)
 
         // Assert session.hasPlayerLeft(B) == true
-        val finishedSession = matchSessionManager.finishedMatches[matchId]
+        val finishedSession = controller.finishedMatches[matchId]
         assertNotNull(finishedSession)
         assertTrue(finishedSession!!.hasPlayerLeft(bob.id))
 
@@ -1531,10 +1506,10 @@ class MatchServerTest {
         assertNull(bRecv)
 
         // No pending rematch created
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         // No new match created
-        assertEquals(0, matchSessionManager.getActiveMatchesCount())
+        assertEquals(0, controller.getActiveMatchesCount())
 
         clientA.close()
         clientB.close()
@@ -1569,7 +1544,7 @@ class MatchServerTest {
         assertEquals("opponent_disconnected", payload.reason)
 
         // No pending rematch
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         clientA.close()
     }
@@ -1606,10 +1581,10 @@ class MatchServerTest {
         Thread.sleep(100)
 
         // Concurrency guarantee: pendingRematches must be empty because B has left
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         // No duplicate matches or corrupt state
-        assertEquals(0, matchSessionManager.getActiveMatchesCount())
+        assertEquals(0, controller.getActiveMatchesCount())
 
         clientA.close()
         clientB.close()
@@ -1647,10 +1622,10 @@ class MatchServerTest {
         assertNotEquals(matchId, newMatchA.matchId)
 
         // Pending rematch is removed
-        assertNull(matchSessionManager.pendingRematches[matchId])
+        assertNull(controller.pendingRematches[matchId])
 
         // Exactly 1 new active match is created
-        assertEquals(1, matchSessionManager.getActiveMatchesCount())
+        assertEquals(1, controller.getActiveMatchesCount())
 
         clientA.close()
         clientB.close()
@@ -1674,11 +1649,11 @@ class MatchServerTest {
         assertTrue(respPayload.success)
         assertEquals(3.5, respPayload.totalScore, 0.001)
 
-        val session = connectionManager.getPlayerSession(alice.id)
+        val session = controller.getPlayerSession(alice.id)
         assertNotNull(session)
         assertEquals(3.5, session!!.totalScore, 0.001)
 
-        val onlineAlice = connectionManager.getAllOnlinePlayers().find { it.id == alice.id }
+        val onlineAlice = controller.getAllOnlinePlayers().find { it.id == alice.id }
         assertNotNull(onlineAlice)
         assertEquals(3.5, onlineAlice!!.totalScore, 0.001)
 
@@ -1707,7 +1682,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         // Alice guesses correctly (wins)
@@ -1727,8 +1702,8 @@ class MatchServerTest {
         assertEquals(1.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Verify PlayerSession score
-        assertEquals(4.5, connectionManager.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(1.0, connectionManager.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(4.5, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, controller.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Verify Bob's presence receives ONLINE_PLAYERS_UPDATE showing Alice with 4.5
         val updateMsgB = readMessageUntil(clientB, "ONLINE_PLAYERS_UPDATE")
@@ -1764,7 +1739,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val secret = session.secretWord
 
         // Both players submit 6 valid non-matching guesses -> Draw
@@ -1796,8 +1771,8 @@ class MatchServerTest {
         assertEquals(2.5, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Verify PlayerSession
-        assertEquals(4.0, connectionManager.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(2.5, connectionManager.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(4.0, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(2.5, controller.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
 
         clientA.close()
         clientB.close()
@@ -1813,10 +1788,10 @@ class MatchServerTest {
         val clientB = TestTcpClient(server.port)
 
         login(clientA, "alice_sync", "pass123")
-        assertEquals(5.5, connectionManager.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(5.5, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
 
         login(clientB, "bob_sync", "pass456")
-        val aliceEntry1 = connectionManager.getAllOnlinePlayers().find { it.username == "alice_sync" }
+        val aliceEntry1 = controller.getAllOnlinePlayers().find { it.username == "alice_sync" }
         assertNotNull(aliceEntry1)
         assertEquals(5.5, aliceEntry1!!.totalScore, 0.001)
 
@@ -1865,7 +1840,7 @@ class MatchServerTest {
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
 
         // Alice guesses correctly
-        val match = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val match = controller.getMatchForPlayer(alice.id)!!
         val secret = match.secretWord
 
         submitGuess(clientA, matchId, secret)
@@ -1915,7 +1890,7 @@ class MatchServerTest {
         assertEquals("Hacker Total score must NOT be updated by client spoofing", 2.0, dbHacker.totalScore, 0.001)
 
         // Session also remains unaffected
-        val session = connectionManager.getPlayerSession(hacker.id)
+        val session = controller.getPlayerSession(hacker.id)
         assertNotNull(session)
         assertEquals(2.0, session!!.totalScore, 0.001)
 
@@ -1988,20 +1963,18 @@ class MatchServerTest {
 
         // Simulate legacy record with only totalScore = 3.5 and pvpScore = 0.0, pveScore = 0.0
         org.jetbrains.exposed.sql.transactions.transaction {
-            com.example.wordlebattle.server.db.PlayersTable.insert {
-                it[id] = "legacy-user-1"
-                it[username] = "minh"
-                it[passwordHash] = DatabaseFactory.hashPassword("pass123")
-                it[pvpScore] = 0.0
-                it[pveScore] = 0.0
-                it[totalScore] = 3.5
-            }
+            val players = com.example.wordlebattle.server.db.PlayersTable.nameInDatabaseCase()
+            exec("ALTER TABLE $players ADD COLUMN total_score DOUBLE DEFAULT 0")
+            exec(
+                "INSERT INTO $players (id, username, password_hash, pvp_score, pve_score, total_score) " +
+                    "VALUES ('legacy-user-1', 'minh', '${DatabaseFactory.hashPassword("pass123")}', 0, 0, 3.5)"
+            )
         }
 
         // Run DatabaseFactory.init() again to trigger migration
         DatabaseFactory.init(jdbcUrl)
 
-        val repo = PostgresPlayerRepository()
+        val repo = ExposedPlayerRepository()
         val minh = repo.findByUsername("minh")
         assertNotNull(minh)
         assertEquals("Legacy total_score must be migrated to pvp_score", 3.5, minh!!.pvpScore, 0.001)
@@ -2019,13 +1992,13 @@ class MatchServerTest {
         try {
             // First run: init DB, create user with score
             DatabaseFactory.init(jdbcUrl)
-            val repo1 = PostgresPlayerRepository()
+            val repo1 = ExposedPlayerRepository()
             val user = repo1.createPlayer("persistent_user", "pass123", pvpScore = 2.5, pveScore = 1.0)
             assertEquals(3.5, user.totalScore, 0.001)
 
             // Simulate restart: re-init DB on the same file URL
             DatabaseFactory.init(jdbcUrl)
-            val repo2 = PostgresPlayerRepository()
+            val repo2 = ExposedPlayerRepository()
             val loaded = repo2.findByUsername("persistent_user")
             assertNotNull("User must exist after restart", loaded)
             assertEquals("PvP score must be preserved across restart", 2.5, loaded!!.pvpScore, 0.001)
@@ -2033,7 +2006,7 @@ class MatchServerTest {
             assertEquals("Total score must be preserved across restart", 3.5, loaded.totalScore, 0.001)
 
             // Auth check: logging in retrieves authoritative DB score
-            val auth = AuthService(repo2)
+            val auth = ServerController(repo2)
             val loginResp = auth.login(LoginRequestPayload("persistent_user", "pass123"))
             assertTrue(loginResp.success)
             assertEquals(3.5, loginResp.totalScore, 0.001)
@@ -2072,7 +2045,7 @@ class MatchServerTest {
 
         // 2. Draw Match
         val drawMatchId = "match_draw_${System.currentTimeMillis()}"
-        val drawSession = matchSessionManager.createMatch(
+        val drawSession = controller.createMatch(
             matchId = drawMatchId,
             playerAId = alice.id,
             playerAUsername = alice.username,
@@ -2085,7 +2058,7 @@ class MatchServerTest {
         drawSession.playerA.failed = true
         drawSession.playerB.timedOutCount = 6
         drawSession.playerB.failed = true
-        matchSessionManager.finishMatch(drawSession)
+        controller.finishMatch(drawSession)
 
         val histA2 = matchHistoryRepository.getHistoryForPlayer(alice.id)
         val histB2 = matchHistoryRepository.getHistoryForPlayer(bob.id)
@@ -2099,7 +2072,7 @@ class MatchServerTest {
         assertEquals(0.5, drawRecordB.score, 0.001)
 
         // 3. Duplicate finishMatch call does NOT create duplicate records
-        matchSessionManager.finishMatch(drawSession)
+        controller.finishMatch(drawSession)
         val histAAfterDup = matchHistoryRepository.getHistoryForPlayer(alice.id)
         assertEquals("Duplicate finishMatch must NOT create duplicate history", 2, histAAfterDup.size)
 
@@ -2209,7 +2182,7 @@ class MatchServerTest {
             myTime = 90.0, opponentTime = 90.0, mode = "pvp", secretWord = "E", date = "d"
         )
 
-        val leaderboard = leaderboardService.getLeaderboard(p4.id)
+        val leaderboard = controller.getLeaderboard(p4.id)
         assertEquals(5, leaderboard.size)
 
         // Sort order verification:
@@ -2258,7 +2231,7 @@ class MatchServerTest {
             myTime = 25.0, opponentTime = 30.0, mode = "pvp", secretWord = "TESTS", date = "d"
         )
 
-        val lb = leaderboardService.getLeaderboard()
+        val lb = controller.getLeaderboard()
         assertEquals(2, lb.size)
         assertEquals("alice_prac", lb[0].username) // Won 1 match
         assertEquals("bob_prac", lb[1].username)   // 0 matches played
@@ -2274,8 +2247,8 @@ class MatchServerTest {
         try {
             // First run: insert player and match record
             DatabaseFactory.init(jdbcUrl)
-            val pRepo1 = PostgresPlayerRepository()
-            val hRepo1 = PostgresMatchHistoryRepository()
+            val pRepo1 = ExposedPlayerRepository()
+            val hRepo1 = ExposedMatchHistoryRepository()
             val user = pRepo1.createPlayer("restart_user", "pass", pvpScore = 1.0)
             hRepo1.recordMatch(
                 matchId = "restart_match_1",
@@ -2296,7 +2269,7 @@ class MatchServerTest {
 
             // Simulate restart: re-init DB
             DatabaseFactory.init(jdbcUrl)
-            val hRepo2 = PostgresMatchHistoryRepository()
+            val hRepo2 = ExposedMatchHistoryRepository()
             val history = hRepo2.getHistoryForPlayer(user.id)
             assertEquals("History must be preserved across server restart", 1, history.size)
             assertEquals("restart_match_1", history[0].matchId)
@@ -2327,7 +2300,7 @@ class MatchServerTest {
 
         val gameStartA = readMessageUntil(clientA, "GAME_START")!!
         val matchId = json.decodeFromString<GameStartPayload>(gameStartA.payload).matchId
-        val session = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val session = controller.getMatchForPlayer(alice.id)!!
         val guessWord = if (session.secretWord.equals("CRANE", ignoreCase = true)) "SLATE" else "CRANE"
 
         // Alice guesses word that is not the secret word
@@ -2473,7 +2446,7 @@ class MatchServerTest {
         assertFalse("Must NOT be draw", endPayloadA.isDraw)
 
         // Session in finishedMatches must remain win for Bob if not yet pruned, and history must be recorded
-        val finishedSession = matchSessionManager.finishedMatches[matchId]
+        val finishedSession = controller.finishedMatches[matchId]
         if (finishedSession != null) {
             assertEquals(bob.id, finishedSession.winnerId)
             assertFalse(finishedSession.isDraw)

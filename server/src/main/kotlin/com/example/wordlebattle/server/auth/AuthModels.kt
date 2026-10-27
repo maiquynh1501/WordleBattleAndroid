@@ -5,7 +5,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class LoginRequestPayload(
     val username: String,
-    val password: String = ""
+    val password: String = "",
+    // SHA-256 of the password, sent by clients re-authenticating from their local session
+    // so the plain password never has to be stored on the device.
+    val passwordHash: String = ""
 )
 
 @Serializable

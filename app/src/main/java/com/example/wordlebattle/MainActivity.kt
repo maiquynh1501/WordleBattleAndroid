@@ -1,5 +1,6 @@
 package com.example.wordlebattle
 
+import com.example.wordlebattle.data.controller.ClientController
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.enableEdgeToEdge
@@ -7,28 +8,28 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import android.view.View
-import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
-import androidx.core.text.HtmlCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.NavHostFragment
 import com.example.wordlebattle.data.network.GameStartPayload
 import com.example.wordlebattle.data.network.ReceiveInvitePayload
-import com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl
 import com.example.wordlebattle.ui.game.GameFragment
+import com.example.wordlebattle.ui.pvp.IncomingInviteDialog
+import androidx.fragment.app.DialogFragment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private var inviteDialog: AlertDialog? = null
     private var currentInviteId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Use the server address saved from the login screen (before any auto-login connects)
+        com.example.wordlebattle.data.local.SessionManager(this).getServerHost()?.let {
+            com.example.wordlebattle.data.network.NetworkConfig.serverHost = it
+        }
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
@@ -37,6 +38,9 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        supportFragmentManager.setFragmentResultListener(IncomingInviteDialog.REQUEST_KEY, this) { _, result ->
+            if (currentInviteId == result.getString(IncomingInviteDialog.RESULT_FROM_ID)) currentInviteId = null
+        }
         observeGlobalPvpEvents()
         setupDestinationPresenceListener()
     }
@@ -45,27 +49,23 @@ class MainActivity : AppCompatActivity() {
         val navHostFragment = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment
         val navController = navHostFragment?.navController ?: return
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            try {
-                val entryName = resources.getResourceEntryName(destination.id)
-                println("[MainActivity] Navigation destination changed to: $entryName")
-            } catch (_: Exception) {}
             when (destination.id) {
                 R.id.menuFragment,
                 R.id.pvPLobbyFragment,
                 R.id.pvELobbyFragment,
                 R.id.singleLobbyFragment,
                 R.id.leaderboardFragment -> {
-                    TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
+                    ClientController.getInstance(applicationContext).setPlayerStatus("idle")
                 }
                 R.id.gameFragment -> {
-                    TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
+                    ClientController.getInstance(applicationContext).setPlayerStatus("busy")
                 }
             }
         }
     }
 
     private fun observeGlobalPvpEvents() {
-        val pvpRepo = TcpPvPRepositoryImpl.getInstance()
+        val pvpRepo = ClientController.getInstance(applicationContext)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
@@ -76,9 +76,7 @@ class MainActivity : AppCompatActivity() {
                 launch {
                     pvpRepo.incomingInviteCancelled.collect { cancelPayload ->
                         if (currentInviteId == cancelPayload.fromId) {
-                            inviteDialog?.dismiss()
-                            inviteDialog = null
-                            currentInviteId = null
+                            dismissInviteDialog()
                         }
                     }
                 }
@@ -97,7 +95,7 @@ class MainActivity : AppCompatActivity() {
 
         if (currentDestId == R.id.loginFragment) {
             lifecycleScope.launch {
-                TcpPvPRepositoryImpl.getInstance().rejectInvite(invite.fromId)
+                ClientController.getInstance(applicationContext).rejectInvite(invite.fromId)
             }
             return
         }
@@ -105,61 +103,24 @@ class MainActivity : AppCompatActivity() {
         if (currentDestId == R.id.gameFragment) {
             println("[MainActivity] Incoming invite from ${invite.fromId} arrived while in gameFragment. Re-asserting busy.")
             lifecycleScope.launch {
-                TcpPvPRepositoryImpl.getInstance().setPlayerStatus("busy")
-                TcpPvPRepositoryImpl.getInstance().rejectInvite(invite.fromId)
+                ClientController.getInstance(applicationContext).setPlayerStatus("busy")
+                ClientController.getInstance(applicationContext).rejectInvite(invite.fromId)
             }
             return
         }
 
-        inviteDialog?.dismiss()
+        dismissInviteDialog()
         currentInviteId = invite.fromId
+        IncomingInviteDialog.newInstance(invite).show(supportFragmentManager, IncomingInviteDialog.TAG)
+    }
 
-        val dialogView = layoutInflater.inflate(R.layout.dialog_incoming_invite, null)
-        val tvAvatar = dialogView.findViewById<TextView>(R.id.tv_invite_avatar)
-        val tvTitle = dialogView.findViewById<TextView>(R.id.tv_invite_title)
-        val tvSubtitle = dialogView.findViewById<TextView>(R.id.tv_invite_subtitle)
-        val btnReject = dialogView.findViewById<TextView>(R.id.btn_invite_reject)
-        val btnAccept = dialogView.findViewById<TextView>(R.id.btn_invite_accept)
-
-        tvAvatar.text = invite.fromUsername.firstOrNull()?.uppercase() ?: "?"
-        tvTitle.text = "${invite.fromUsername} muốn thách đấu bạn!"
-        val scoreFormatted = String.format(Locale.US, "%.1f", invite.fromScore)
-        tvSubtitle.text = HtmlCompat.fromHtml(
-            "Điểm: <font color='#22c55e'><b>$scoreFormatted</b></font>",
-            HtmlCompat.FROM_HTML_MODE_LEGACY
-        )
-
-        val dialog = AlertDialog.Builder(this)
-            .setView(dialogView)
-            .setCancelable(false)
-            .create()
-
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-
-        btnReject.setOnClickListener {
-            dialog.dismiss()
-            currentInviteId = null
-            lifecycleScope.launch {
-                TcpPvPRepositoryImpl.getInstance().rejectInvite(invite.fromId)
-            }
-        }
-
-        btnAccept.setOnClickListener {
-            dialog.dismiss()
-            currentInviteId = null
-            lifecycleScope.launch {
-                TcpPvPRepositoryImpl.getInstance().acceptInvite(invite.fromId)
-            }
-        }
-
-        inviteDialog = dialog
-        dialog.show()
+    private fun dismissInviteDialog() {
+        (supportFragmentManager.findFragmentByTag(IncomingInviteDialog.TAG) as? DialogFragment)?.dismissAllowingStateLoss()
+        currentInviteId = null
     }
 
     private fun handleGameStart(gameStart: GameStartPayload) {
-        inviteDialog?.dismiss()
-        inviteDialog = null
-        currentInviteId = null
+        dismissInviteDialog()
 
         val navHostFragment = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment
         val navController = navHostFragment?.navController ?: return
@@ -190,12 +151,6 @@ class MainActivity : AppCompatActivity() {
 
             navController.navigate(R.id.gameFragment, bundle)
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        inviteDialog?.dismiss()
-        inviteDialog = null
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

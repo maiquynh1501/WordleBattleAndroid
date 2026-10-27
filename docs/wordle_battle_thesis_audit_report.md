@@ -119,7 +119,7 @@ Wordle Game Development/android/
 | **F-13** | Xử lý kết quả & Ghi điểm | **Hoàn thành** | `MatchSessionManager.kt:460` (`finishMatch`), `GameViewModel.kt:757` | Thắng: +1.0 điểm; Hòa: +0.5 điểm; Thua: 0.0 điểm. Server ghi nhận vào DB và cập nhật bảng xếp hạng duy nhất 1 lần (idempotent). |
 | **F-14** | Tái đấu (Rematch) | **Hoàn thành** | `MatchSessionManager.kt:630` (`requestRematch`, `respondRematch`) | Giữ trạng thái `busy` trên màn hình kết quả; nếu 2 bên cùng đồng ý, Server sinh `matchId` mới và phát `GAME_START` mới; nếu 1 bên rời đi, bên kia nhận thông báo đối thủ đã thoát. |
 | **F-15** | Bảng xếp hạng (Leaderboard) | **Hoàn thành** | `LeaderboardService.kt:11`, `LeaderboardViewModel.kt:39` | Sắp xếp 5 cấp tiêu chí: Tổng điểm -> Điểm đối thủ TB -> Số lượt đoán thắng TB -> Thời gian thắng TB -> Thứ tự bảng chữ cái. |
-| **F-16** | Lịch sử trận đấu đa chế độ | **Hoàn thành** | `PvELobbyViewModel.kt:80`, `PvPLobbyViewModel.kt:80`, `PostgresMatchHistoryRepository.kt` | Phân tách rõ ràng tab PvP và PvE; ẩn danh tên bot thành `Bot - Dễ/Trung bình/Khó`; thuật toán gộp và khử trùng lặp (deduplicate) giữa Server và Room. |
+| **F-16** | Lịch sử trận đấu đa chế độ | **Hoàn thành** | `PvELobbyViewModel.kt:80`, `PvPLobbyViewModel.kt:80`, `ExposedMatchHistoryRepository.kt` | Phân tách rõ ràng tab PvP và PvE; ẩn danh tên bot thành `Bot - Dễ/Trung bình/Khó`; thuật toán gộp và khử trùng lặp (deduplicate) giữa Server và Room. |
 | **F-17** | Khôi phục & Reconnect | **Hoàn thành** | `TcpPvPRepositoryImpl.kt:174`, `ConnectionManager.kt:125` | Tự động đăng nhập lại khi có mạng, phục hồi trạng thái `lastReportedStatus` (nếu đang trong ván/kết quả thì giữ `busy`, ở sảnh thì giữ `idle`). |
 
 ---
@@ -573,7 +573,7 @@ Dưới đây là bộ khung nội dung chi tiết được tổng hợp sẵn �
 | **FR-01** | UC-01 | `AuthRepository.kt`, `LoginViewModel.kt` | `AuthService.kt`, `DatabaseFactory.kt` | `AndroidTcpIntegrationTest.testRegisterWithServerSuccess` | **PASS** |
 | **FR-02** | UC-02 | `MainActivity.kt`, `TcpPvPRepositoryImpl.kt` | `ConnectionManager.kt`, `MessageRouter.kt` | `PlayerBusyAndPresenceAuditTest.testFix7_PvePracticePlayerStatusReportsBusy` | **PASS** |
 | **FR-03** | UC-02.2 | `PvPLobbyViewModel.kt` | `ChallengeService.kt:45` | `PlayerBusyAndPresenceAuditTest.testPvePracticeAndPvpBusyInviteRejectionImmediate` | **PASS** |
-| **FR-04** | UC-03 | `GameViewModel.kt`, `GameRepository.kt` | `MatchSessionManager.kt`, `PostgresMatchHistoryRepository.kt` | `ScoreAndHistoryAuditTest.testPvPMatchCannotScoreTwice_DirectFinishMatch` | **PASS** |
+| **FR-04** | UC-03 | `GameViewModel.kt`, `GameRepository.kt` | `MatchSessionManager.kt`, `ExposedMatchHistoryRepository.kt` | `ScoreAndHistoryAuditTest.testPvPMatchCannotScoreTwice_DirectFinishMatch` | **PASS** |
 | **FR-05** | UC-03.1 | `WordleDictionary.kt:470` | `MatchSessionManager.kt:180` | `MatchServerTest.testGuessEvaluationCorrectAndPresent` | **PASS** |
 | **FR-06** | UC-03.3 | `GameViewModel.kt:362` | `MatchSessionManager.kt:250` | `MatchServerTest.testGuessTimeoutForfeitsTurn` | **PASS** |
 | **FR-07** | UC-04 | `GameViewModel.kt`, `BotRepository.kt` | `WordleDictionary.kt:497` | `PvEHistoryIntegrityClientTest.testFormatBotOpponentLabel_StrictlyFormats` | **PASS** |

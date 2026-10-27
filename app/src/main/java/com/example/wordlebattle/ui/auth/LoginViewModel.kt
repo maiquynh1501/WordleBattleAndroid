@@ -1,11 +1,10 @@
 package com.example.wordlebattle.ui.auth
 
+import com.example.wordlebattle.data.controller.ClientController
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wordlebattle.data.model.Player
-import com.example.wordlebattle.data.repository.AuthRepository
-import com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -18,18 +17,18 @@ sealed class AuthUiState {
 }
 
 class LoginViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = AuthRepository(application)
+    private val controller = ClientController.getInstance(application)
 
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState
 
     fun checkSession() {
         viewModelScope.launch {
-            val sessionPlayer = repository.getSessionPlayer()
+            val sessionPlayer = controller.getSessionPlayer()
             if (sessionPlayer != null) {
-                TcpPvPRepositoryImpl.getInstance().login(
+                controller.loginWithHash(
                     username = sessionPlayer.username,
-                    password = sessionPlayer.passwordHash
+                    passwordHash = sessionPlayer.passwordHash
                 )
                 _uiState.value = AuthUiState.Success(sessionPlayer)
             }
@@ -40,17 +39,17 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = AuthUiState.Loading
             val result = if (isLogin) {
-                repository.login(username, password)
+                controller.signIn(username, password)
             } else {
-                repository.register(username, password)
+                controller.signUp(username, password)
             }
 
             result.fold(
                 onSuccess = { player ->
-                    if (TcpPvPRepositoryImpl.getInstance().currentUserId == null) {
-                        TcpPvPRepositoryImpl.getInstance().login(
+                    if (controller.currentUserId == null) {
+                        controller.loginWithHash(
                             username = player.username,
-                            password = player.passwordHash
+                            passwordHash = player.passwordHash
                         )
                     }
                     _uiState.value = AuthUiState.Success(player)

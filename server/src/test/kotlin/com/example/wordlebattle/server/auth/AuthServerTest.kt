@@ -1,9 +1,9 @@
 package com.example.wordlebattle.server.auth
 
+import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -13,23 +13,21 @@ import kotlin.concurrent.thread
 
 class AuthServerTest {
 
-    private lateinit var playerRepository: PostgresPlayerRepository
-    private lateinit var authService: AuthService
-    private lateinit var connectionManager: ConnectionManager
+    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var controller: ServerController
 
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:test_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = PostgresPlayerRepository()
-        authService = AuthService(playerRepository)
-        connectionManager = ConnectionManager()
+        playerRepository = ExposedPlayerRepository()
+        controller = ServerController(playerRepository)
     }
 
     @Test
     fun testLoginSuccess() {
         playerRepository.createPlayer("alice", "secret123")
 
-        val response = authService.login(LoginRequestPayload("alice", "secret123"))
+        val response = controller.login(LoginRequestPayload("alice", "secret123"))
         assertTrue(response.success)
         assertNotNull(response.playerId)
         assertEquals("alice", response.username)
@@ -39,7 +37,7 @@ class AuthServerTest {
 
     @Test
     fun testNonExistentUser() {
-        val response = authService.login(LoginRequestPayload("unknown_user", "pass"))
+        val response = controller.login(LoginRequestPayload("unknown_user", "pass"))
         assertFalse(response.success)
         assertNull(response.playerId)
         assertEquals("Tài khoản không tồn tại.", response.error)
@@ -49,7 +47,7 @@ class AuthServerTest {
     fun testIncorrectPassword() {
         playerRepository.createPlayer("bob", "mypassword")
 
-        val response = authService.login(LoginRequestPayload("bob", "wrongpassword"))
+        val response = controller.login(LoginRequestPayload("bob", "wrongpassword"))
         assertFalse(response.success)
         assertNull(response.playerId)
         assertEquals("Mật khẩu không đúng.", response.error)
@@ -58,7 +56,7 @@ class AuthServerTest {
     @Test
     fun testLoginResponseExcludesPasswordFields() {
         playerRepository.createPlayer("eve", "secret999")
-        val response = authService.login(LoginRequestPayload("eve", "secret999"))
+        val response = controller.login(LoginRequestPayload("eve", "secret999"))
 
         assertTrue(response.success)
         // LoginResponsePayload class structure confirms password and passwordHash fields do NOT exist on response DTO
@@ -88,12 +86,12 @@ class AuthServerTest {
         val conn2 = ClientConnection(serverSideSocket2!!)
 
         val pid = "player-uuid-1"
-        connectionManager.registerSession(pid, "charlie", conn1)
-        assertEquals(conn1, connectionManager.getSession(pid))
+        controller.registerSession(pid, "charlie", conn1)
+        assertEquals(conn1, controller.getSession(pid))
 
         // Duplicate login: register conn2 for same player
-        connectionManager.registerSession(pid, "charlie", conn2)
-        assertEquals(conn2, connectionManager.getSession(pid))
+        controller.registerSession(pid, "charlie", conn2)
+        assertEquals(conn2, controller.getSession(pid))
         assertTrue(conn1.socket.isClosed)
 
         clientSocket1.close()
@@ -117,12 +115,12 @@ class AuthServerTest {
         val conn = ClientConnection(serverSideSocket!!)
         val pid = "player-uuid-2"
 
-        connectionManager.registerSession(pid, "dave", conn)
-        assertEquals(1, connectionManager.getActiveSessionsCount())
+        controller.registerSession(pid, "dave", conn)
+        assertEquals(1, controller.getActiveSessionsCount())
 
-        connectionManager.removeConnection(conn)
-        assertNull(connectionManager.getSession(pid))
-        assertEquals(0, connectionManager.getActiveSessionsCount())
+        controller.removeConnection(conn)
+        assertNull(controller.getSession(pid))
+        assertEquals(0, controller.getActiveSessionsCount())
 
         clientSocket.close()
         serverSocket.close()
@@ -130,7 +128,7 @@ class AuthServerTest {
 
     @Test
     fun testRegisterSuccess() {
-        val response = authService.register(RegisterRequestPayload("new_user", "pass1234"))
+        val response = controller.register(RegisterRequestPayload("new_user", "pass1234"))
         assertTrue(response.success)
         assertNotNull(response.playerId)
         assertEquals("new_user", response.username)
@@ -145,9 +143,9 @@ class AuthServerTest {
 
     @Test
     fun testRegisterDuplicateUsernameDifferentPassword() {
-        authService.register(RegisterRequestPayload("frank", "pass1234"))
+        controller.register(RegisterRequestPayload("frank", "pass1234"))
 
-        val dupResponse = authService.register(RegisterRequestPayload("frank", "otherpass"))
+        val dupResponse = controller.register(RegisterRequestPayload("frank", "otherpass"))
         assertFalse(dupResponse.success)
         assertNull(dupResponse.playerId)
         assertEquals("Tên người dùng đã tồn tại.", dupResponse.error)
@@ -156,9 +154,9 @@ class AuthServerTest {
     @Test
     fun testRegisterDuplicateUsernameSamePassword() {
         // Must reject registration even if user supplies the exact correct password
-        authService.register(RegisterRequestPayload("grace", "samepassword"))
+        controller.register(RegisterRequestPayload("grace", "samepassword"))
 
-        val dupResponse = authService.register(RegisterRequestPayload("grace", "samepassword"))
+        val dupResponse = controller.register(RegisterRequestPayload("grace", "samepassword"))
         assertFalse("Registering an existing username must fail even with same password", dupResponse.success)
         assertNull(dupResponse.playerId)
         assertEquals("Tên người dùng đã tồn tại.", dupResponse.error)
@@ -166,35 +164,57 @@ class AuthServerTest {
 
     @Test
     fun testRegisterInvalidUsernameOrPassword() {
-        val emptyResp = authService.register(RegisterRequestPayload("", ""))
+        val emptyResp = controller.register(RegisterRequestPayload("", ""))
         assertFalse(emptyResp.success)
         assertEquals("Vui lòng nhập đầy đủ thông tin tài khoản và mật khẩu.", emptyResp.error)
 
-        val shortNameResp = authService.register(RegisterRequestPayload("ab", "pass1234"))
+        val shortNameResp = controller.register(RegisterRequestPayload("ab", "pass1234"))
         assertFalse(shortNameResp.success)
         assertEquals("Tên người dùng phải từ 3–18 ký tự.", shortNameResp.error)
 
-        val invalidCharResp = authService.register(RegisterRequestPayload("user@name", "pass1234"))
+        val invalidCharResp = controller.register(RegisterRequestPayload("user@name", "pass1234"))
         assertFalse(invalidCharResp.success)
         assertEquals("Tên người dùng chỉ gồm chữ cái, số và dấu gạch dưới (_).", invalidCharResp.error)
 
-        val shortPassResp = authService.register(RegisterRequestPayload("validuser", "123"))
+        val shortPassResp = controller.register(RegisterRequestPayload("validuser", "123"))
         assertFalse(shortPassResp.success)
         assertEquals("Mật khẩu phải có ít nhất 4 ký tự.", shortPassResp.error)
     }
 
     @Test
     fun testRegisterThenLogin() {
-        val regResp = authService.register(RegisterRequestPayload("helen", "mysecurepass"))
+        val regResp = controller.register(RegisterRequestPayload("helen", "mysecurepass"))
         assertTrue(regResp.success)
 
-        val loginSuccess = authService.login(LoginRequestPayload("helen", "mysecurepass"))
+        val loginSuccess = controller.login(LoginRequestPayload("helen", "mysecurepass"))
         assertTrue(loginSuccess.success)
         assertEquals(regResp.playerId, loginSuccess.playerId)
 
-        val loginWrongPass = authService.login(LoginRequestPayload("helen", "wrongpass"))
+        val loginWrongPass = controller.login(LoginRequestPayload("helen", "wrongpass"))
         assertFalse(loginWrongPass.success)
         assertEquals("Mật khẩu không đúng.", loginWrongPass.error)
+    }
+
+    @Test
+    fun testLoginWithStoredPasswordHash() {
+        playerRepository.createPlayer("ivy", "ivypass")
+
+        val ok = controller.login(LoginRequestPayload("ivy", passwordHash = DatabaseFactory.hashPassword("ivypass")))
+        assertTrue("Re-login with the stored SHA-256 hash must succeed", ok.success)
+        assertEquals("ivy", ok.username)
+
+        val bad = controller.login(LoginRequestPayload("ivy", passwordHash = DatabaseFactory.hashPassword("other")))
+        assertFalse(bad.success)
+        assertEquals("Mật khẩu không đúng.", bad.error)
+    }
+
+    @Test
+    fun testLoginRejectsEmptyPasswordAndHash() {
+        playerRepository.createPlayer("jack", "jackpass")
+
+        val response = controller.login(LoginRequestPayload("jack"))
+        assertFalse(response.success)
+        assertNull(response.playerId)
     }
 }
 

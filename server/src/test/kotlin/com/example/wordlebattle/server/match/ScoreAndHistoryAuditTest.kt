@@ -1,16 +1,12 @@
 package com.example.wordlebattle.server.match
 
-import com.example.wordlebattle.server.auth.AuthService
+import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.auth.LoginRequestPayload
 import com.example.wordlebattle.server.auth.LoginResponsePayload
-import com.example.wordlebattle.server.challenge.ChallengeService
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresMatchHistoryRepository
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
-import com.example.wordlebattle.server.leaderboard.LeaderboardService
+import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
-import com.example.wordlebattle.server.network.MessageRouter
 import com.example.wordlebattle.server.protocol.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,32 +28,18 @@ import java.util.UUID
 
 class ScoreAndHistoryAuditTest {
 
-    private lateinit var playerRepository: PostgresPlayerRepository
-    private lateinit var matchHistoryRepository: PostgresMatchHistoryRepository
-    private lateinit var leaderboardService: LeaderboardService
-    private lateinit var authService: AuthService
-    private lateinit var connectionManager: ConnectionManager
-    private lateinit var matchSessionManager: MatchSessionManager
-    private lateinit var challengeService: ChallengeService
+    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var matchHistoryRepository: ExposedMatchHistoryRepository
+    private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
     private var testServer: TestTcpServer? = null
 
     class TestTcpServer(
-        authService: AuthService,
-        connectionManager: ConnectionManager,
-        challengeService: ChallengeService,
-        matchSessionManager: MatchSessionManager,
-        playerRepository: PostgresPlayerRepository? = null,
-        matchHistoryRepository: PostgresMatchHistoryRepository? = null,
-        leaderboardService: LeaderboardService? = null
+        private val controller: ServerController
     ) {
         val serverSocket = ServerSocket(0)
         val port: Int = serverSocket.localPort
-        private val router = MessageRouter(
-            authService, connectionManager, challengeService, matchSessionManager,
-            playerRepository, matchHistoryRepository, leaderboardService
-        )
         private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         @Volatile
         private var isRunning = true
@@ -72,11 +54,11 @@ class ScoreAndHistoryAuditTest {
                             try {
                                 while (true) {
                                     val line = connection.readLine() ?: break
-                                    router.handleMessage(connection, line)
+                                    controller.handleMessage(connection, line)
                                 }
                             } catch (_: Exception) {
                             } finally {
-                                connectionManager.handleDisconnect(connection)
+                                controller.handleDisconnect(connection)
                                 connection.close()
                             }
                         }
@@ -99,29 +81,21 @@ class ScoreAndHistoryAuditTest {
         val dbName = "score_test_${UUID.randomUUID().toString().replace("-", "")}"
         DatabaseFactory.init("jdbc:h2:mem:$dbName;DB_CLOSE_DELAY=-1")
 
-        playerRepository = PostgresPlayerRepository()
-        matchHistoryRepository = PostgresMatchHistoryRepository()
-        leaderboardService = LeaderboardService(playerRepository, matchHistoryRepository)
-        authService = AuthService(playerRepository)
-        connectionManager = ConnectionManager()
-        matchSessionManager = MatchSessionManager(
-            connectionManager = connectionManager,
+        playerRepository = ExposedPlayerRepository()
+        matchHistoryRepository = ExposedMatchHistoryRepository()
+        controller = ServerController(
             playerRepository = playerRepository,
             guessTimeoutSeconds = 2,
             matchHistoryRepository = matchHistoryRepository
         )
-        challengeService = ChallengeService(connectionManager, matchSessionManager)
 
-        testServer = TestTcpServer(
-            authService, connectionManager, challengeService, matchSessionManager,
-            playerRepository, matchHistoryRepository, leaderboardService
-        )
+        testServer = TestTcpServer(controller)
     }
 
     @After
     fun tearDown() {
         testServer?.stop()
-        matchSessionManager.shutdown()
+        controller.shutdown()
     }
 
     private fun connectClient(port: Int): Socket = Socket("127.0.0.1", port)
@@ -177,6 +151,37 @@ class ScoreAndHistoryAuditTest {
         assertEquals("PvP score must not change on PvE", 2.0, updatedAlice.pvpScore, 0.001)
         assertEquals("PvE score must increase by 1.0", 2.0, updatedAlice.pveScore, 0.001)
         assertEquals("totalScore = pvpScore + pveScore = 4.0", 4.0, updatedAlice.totalScore, 0.001)
+
+        client.close()
+    }
+
+    @Test
+    fun testPveMatchResult_StoresBotIdOpponentGuessesAndSecretWord() {
+        playerRepository.createPlayer("CarolPve", "pass123")
+
+        val client = connectClient(testServer!!.port)
+        sendJson(client, "LOGIN", LoginRequestPayload("CarolPve", "pass123"))
+        val loginResp = json.decodeFromString<LoginResponsePayload>(readMessageUntil(client, "LOGIN_RESPONSE")!!.payload)
+        assertTrue(loginResp.success)
+
+        val matchId = UUID.randomUUID().toString()
+        sendJson(client, "PVE_MATCH_RESULT", PveMatchResultPayload(
+            result = "loss",
+            guesses = 6,
+            timeSeconds = 80.0,
+            opponentId = "bot_hard",
+            opponentUsername = "Bot - Khó",
+            opponentGuesses = 3,
+            secretWord = "CRANE",
+            matchId = matchId
+        ))
+        readMessageUntil(client, "PVE_MATCH_RESULT_ACK")
+
+        val record = matchHistoryRepository.getHistoryForPlayer(loginResp.playerId!!).single { it.matchId == matchId }
+        assertEquals("bot_hard", record.opponentId)
+        assertEquals("Bot - Khó", record.opponentUsername)
+        assertEquals(3, record.opponentGuesses)
+        assertEquals("CRANE", record.secretWord)
 
         client.close()
     }
@@ -307,24 +312,30 @@ class ScoreAndHistoryAuditTest {
     }
 
     @Test
-    fun testHistoryRequest_IncludesMatchesStoredWithUsername() {
-        val player = playerRepository.createPlayer("LegacyUser", "pass", pvpScore = 1.0, pveScore = 0.0)
+    fun testHistory_RejectsRecordsKeyedByUsername() {
+        playerRepository.createPlayer("LegacyUser", "pass", pvpScore = 1.0, pveScore = 0.0)
 
-        // Store a match using username instead of UUID (legacy pattern)
-        matchHistoryRepository.recordMatch(
-            matchId = "legacy-match-1",
-            playerId = "LegacyUser",
-            opponentId = "oppX",
-            opponentUsername = "OpponentX",
-            opponentTotalScore = 0.0,
-            result = "win",
-            score = 1.0,
-            myGuesses = 4,
-            opponentGuesses = 6,
-            myTime = 20.0,
-            opponentTime = 40.0,
-            mode = "pvp"
-        )
+        // The legacy pattern (player_id = username) is now blocked by the FK to players.id;
+        // old rows of that shape are normalized to the UUID by DatabaseFactory.init().
+        try {
+            matchHistoryRepository.recordMatch(
+                matchId = "legacy-match-1",
+                playerId = "LegacyUser",
+                opponentId = "oppX",
+                opponentUsername = "OpponentX",
+                opponentTotalScore = 0.0,
+                result = "win",
+                score = 1.0,
+                myGuesses = 4,
+                opponentGuesses = 6,
+                myTime = 20.0,
+                opponentTime = 40.0,
+                mode = "pvp"
+            )
+            fail("A record whose player_id is a username must violate the foreign key")
+        } catch (e: Exception) {
+            // expected
+        }
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("LegacyUser", "pass"))
@@ -333,9 +344,7 @@ class ScoreAndHistoryAuditTest {
         sendJson(client, "HISTORY_REQUEST", "{}")
         val histMsg = readMessageUntil(client, "HISTORY_RESPONSE")!!
         val histResp = json.decodeFromString<HistoryResponsePayload>(histMsg.payload)
-
-        assertEquals("Legacy record stored under username must be retrieved", 1, histResp.records.size)
-        assertEquals("legacy-match-1", histResp.records[0].matchId)
+        assertEquals(0, histResp.records.size)
 
         client.close()
     }
@@ -655,7 +664,7 @@ class ScoreAndHistoryAuditTest {
         val playerB = playerRepository.createPlayer("IdemPlayerB", "pass", pvpScore = 0.0, pveScore = 0.0)
 
         val matchId = "idempotent-match-${UUID.randomUUID()}"
-        val session = matchSessionManager.createMatch(
+        val session = controller.createMatch(
             matchId = matchId,
             playerAId = playerA.id, playerAUsername = playerA.username, playerATotalScore = 0.0,
             playerBId = playerB.id, playerBUsername = playerB.username, playerBTotalScore = 0.0,
@@ -668,7 +677,7 @@ class ScoreAndHistoryAuditTest {
         session.playerB.failed = true
 
         // First finish call
-        matchSessionManager.finishMatch(session)
+        controller.finishMatch(session)
 
         val afterFirstA = playerRepository.findById(playerA.id)!!
         val afterFirstB = playerRepository.findById(playerB.id)!!
@@ -679,7 +688,7 @@ class ScoreAndHistoryAuditTest {
         assertEquals("History recorded once for player A", 1, historyA.size)
 
         // Call finishMatch AGAIN with the same session
-        matchSessionManager.finishMatch(session)
+        controller.finishMatch(session)
 
         val afterSecondA = playerRepository.findById(playerA.id)!!
         assertEquals("Player A score must NOT increment on second finish", 1.0, afterSecondA.pvpScore, 0.001)
@@ -689,7 +698,7 @@ class ScoreAndHistoryAuditTest {
         assertEquals("History record count remains 1", 1, historyA2.size)
 
         // Simulate another session instance having the exact same matchId (e.g. race condition / duplicate event)
-        val dupSession = matchSessionManager.createMatch(
+        val dupSession = controller.createMatch(
             matchId = matchId,
             playerAId = playerA.id, playerAUsername = playerA.username, playerATotalScore = 1.0,
             playerBId = playerB.id, playerBUsername = playerB.username, playerBTotalScore = 0.0,
@@ -698,7 +707,7 @@ class ScoreAndHistoryAuditTest {
         dupSession.playerA.solved = true
         dupSession.playerB.failed = true
 
-        matchSessionManager.finishMatch(dupSession)
+        controller.finishMatch(dupSession)
 
         val afterDupA = playerRepository.findById(playerA.id)!!
         assertEquals("Player A score must NOT increase when matchId was already recorded in history", 1.0, afterDupA.pvpScore, 0.001)
@@ -710,8 +719,8 @@ class ScoreAndHistoryAuditTest {
             val jdbcUrl = "jdbc:h2:file:./server_data/wordle_server_db;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1"
             DatabaseFactory.init(jdbcUrl)
 
-            val realPlayerRepo = PostgresPlayerRepository()
-            val realHistoryRepo = PostgresMatchHistoryRepository()
+            val realPlayerRepo = ExposedPlayerRepository()
+            val realHistoryRepo = ExposedMatchHistoryRepository()
 
             val minh = realPlayerRepo.findByUsername("minh")
             assertNotNull("Player 'minh' must exist in real database", minh)

@@ -35,14 +35,11 @@ class MenuFragment : Fragment() {
 
         setupListeners()
         observeViewModel()
-
-        viewModel.loadPlayer()
     }
 
     override fun onResume() {
         super.onResume()
         viewModel.loadPlayer()
-        com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl.getInstance().setPlayerStatus("idle")
     }
 
     private fun setupListeners() {

@@ -1,19 +1,11 @@
 package com.example.wordlebattle.server.db
 
+import com.example.wordlebattle.server.model.ServerPlayerEntity
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
 import java.util.UUID
-
-data class ServerPlayerEntity(
-    val id: String,
-    val username: String,
-    val passwordHash: String,
-    val pvpScore: Double = 0.0,
-    val pveScore: Double = 0.0,
-    val totalScore: Double = 0.0
-)
 
 interface PlayerRepository {
     fun findByUsername(username: String): ServerPlayerEntity?
@@ -30,20 +22,17 @@ interface PlayerRepository {
     fun getAllPlayers(): List<ServerPlayerEntity>
 }
 
-class PostgresPlayerRepository : PlayerRepository {
+class ExposedPlayerRepository : PlayerRepository {
     private fun mapRow(it: org.jetbrains.exposed.sql.ResultRow): ServerPlayerEntity {
-        val rawPvp = it[PlayersTable.pvpScore]
-        val rawPve = it[PlayersTable.pveScore]
-        val rawTotal = it[PlayersTable.totalScore]
-        val effectivePvp = if (rawPvp == 0.0 && rawPve == 0.0 && rawTotal > 0.0) rawTotal else rawPvp
-        val effectiveTotal = effectivePvp + rawPve
+        val pvp = it[PlayersTable.pvpScore]
+        val pve = it[PlayersTable.pveScore]
         return ServerPlayerEntity(
             id = it[PlayersTable.id],
             username = it[PlayersTable.username],
             passwordHash = it[PlayersTable.passwordHash],
-            pvpScore = effectivePvp,
-            pveScore = rawPve,
-            totalScore = effectiveTotal
+            pvpScore = pvp,
+            pveScore = pve,
+            totalScore = pvp + pve
         )
     }
 
@@ -80,7 +69,6 @@ class PostgresPlayerRepository : PlayerRepository {
             it[passwordHash] = hash
             it[PlayersTable.pvpScore] = pvpScore
             it[PlayersTable.pveScore] = pveScore
-            it[totalScore] = total
         }
         ServerPlayerEntity(newId, username, hash, pvpScore, pveScore, total)
     }
@@ -98,7 +86,6 @@ class PostgresPlayerRepository : PlayerRepository {
 
         PlayersTable.update({ PlayersTable.id eq playerId }) {
             it[pvpScore] = newPvp
-            it[totalScore] = newTotal
         }
         ServerPlayerEntity(
             id = playerId,
@@ -111,12 +98,7 @@ class PostgresPlayerRepository : PlayerRepository {
     }
 
     override fun recordPveResult(playerId: String, result: String): ServerPlayerEntity = transaction {
-        val delta = when (result.lowercase().trim()) {
-            "win" -> 1.0
-            "draw" -> 0.5
-            "loss", "lose" -> 0.0
-            else -> 0.0
-        }
+        val delta = scoreForResult(result)
         val current = findById(playerId)
         val curPvp = current?.pvpScore ?: 0.0
         val curPve = current?.pveScore ?: 0.0
@@ -125,7 +107,6 @@ class PostgresPlayerRepository : PlayerRepository {
 
         PlayersTable.update({ PlayersTable.id eq playerId }) {
             it[PlayersTable.pveScore] = newPve
-            it[PlayersTable.totalScore] = newTotal
         }
         ServerPlayerEntity(
             id = playerId,

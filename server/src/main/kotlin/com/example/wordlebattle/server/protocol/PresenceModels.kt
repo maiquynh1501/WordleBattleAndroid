@@ -1,5 +1,6 @@
 package com.example.wordlebattle.server.protocol
 
+import com.example.wordlebattle.server.model.LeaderboardEntryDto
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -26,7 +27,10 @@ data class PveMatchResultPayload(
     val result: String,
     val guesses: Int = 0,
     val timeSeconds: Double = 0.0,
-    val opponentUsername: String = "Wordle Bot",
+    val opponentId: String = "bot",
+    val opponentUsername: String = "Bot",
+    val opponentGuesses: Int = 6,
+    val secretWord: String = "",
     val matchId: String = ""
 )
 
@@ -61,19 +65,6 @@ data class MatchHistoryRecordDto(
 @Serializable
 data class HistoryResponsePayload(
     val records: List<MatchHistoryRecordDto>
-)
-
-@Serializable
-data class LeaderboardEntryDto(
-    val id: String,
-    val username: String,
-    val totalScore: Double,
-    val avgOpponentScore: Double = 0.0,
-    val avgGuessesWin: Double = 0.0,
-    val avgTimeWin: Double = 0.0,
-    val gamesPlayed: Int = 0,
-    val wins: Int = 0,
-    val isMe: Boolean = false
 )
 
 @Serializable

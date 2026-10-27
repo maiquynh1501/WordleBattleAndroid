@@ -11,6 +11,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.io.PrintWriter
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -42,6 +43,12 @@ class TcpSocketClient private constructor() {
     private var writer: PrintWriter? = null
     private var readerJob: Job? = null
     private var connectJob: Job? = null
+    private var heartbeatJob: Job? = null
+    private var reconnectJob: Job? = null
+
+    // True between connect() and an explicit disconnect() (logout): drops are retried automatically
+    @Volatile
+    private var keepConnected = false
 
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.DISCONNECTED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
@@ -62,6 +69,9 @@ class TcpSocketClient private constructor() {
         }
 
         _connectionStatus.value = ConnectionStatus.CONNECTING
+        keepConnected = true
+        reconnectJob?.cancel()
+        reconnectJob = null
 
         connectJob?.cancel()
         connectJob = scope.launch {
@@ -69,6 +79,8 @@ class TcpSocketClient private constructor() {
                 val s = Socket()
                 s.connect(InetSocketAddress(host, port), NetworkConfig.TIMEOUT_MS)
                 s.tcpNoDelay = true
+                // Server answers every PING, so a silent socket means the link is dead
+                s.soTimeout = NetworkConfig.READ_TIMEOUT_MS
 
                 if (!isActive) {
                     s.close()
@@ -76,16 +88,17 @@ class TcpSocketClient private constructor() {
                 }
 
                 socket = s
-                writer = PrintWriter(s.getOutputStream(), true)
+                writer = PrintWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8), true)
 
                 _connectionStatus.value = ConnectionStatus.CONNECTED
                 reconnectCount.incrementAndGet()
 
+                startHeartbeat()
                 startReading(s)
             } catch (e: Exception) {
                 if (isActive) {
                     println("[TcpSocketClient] Connect error: ${e.message}")
-                    disconnect()
+                    onConnectionLost()
                 }
             }
         }
@@ -96,7 +109,7 @@ class TcpSocketClient private constructor() {
         readerJob?.cancel()
         readerJob = scope.launch {
             try {
-                val reader = BufferedReader(InputStreamReader(s.getInputStream()))
+                val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                 while (isActive) {
                     val line = reader.readLine() ?: break
                     messagesReceived.incrementAndGet()
@@ -110,7 +123,35 @@ class TcpSocketClient private constructor() {
             } catch (e: Exception) {
                 println("[TcpSocketClient] Socket read loop ended: ${e.message}")
             } finally {
-                disconnect()
+                onConnectionLost()
+            }
+        }
+    }
+
+    private fun startHeartbeat() {
+        heartbeatJob?.cancel()
+        heartbeatJob = scope.launch {
+            val ping = json.encodeToString(Message(type = "PING"))
+            while (isActive) {
+                delay(NetworkConfig.HEARTBEAT_INTERVAL_MS)
+                try {
+                    writer?.println(ping)
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    /** Unexpected drop: release the socket and keep retrying until connected or logged out. */
+    private fun onConnectionLost() {
+        closeSocket()
+        if (!keepConnected) return
+        synchronized(this) {
+            if (reconnectJob?.isActive == true) return
+            reconnectJob = scope.launch {
+                delay(NetworkConfig.RECONNECT_DELAY_MS)
+                if (keepConnected && _connectionStatus.value == ConnectionStatus.DISCONNECTED) {
+                    connect()
+                }
             }
         }
     }
@@ -126,15 +167,12 @@ class TcpSocketClient private constructor() {
             is RematchRequestPayload -> json.encodeToString(payloadObj)
             is RematchResponsePayload -> json.encodeToString(payloadObj)
             is CancelRematchPayload -> json.encodeToString(payloadObj)
-            is RematchResultPayload -> json.encodeToString(payloadObj)
             is LeaveMatchPayload -> json.encodeToString(payloadObj)
             is PveMatchResultPayload -> json.encodeToString(payloadObj)
-            is UpdateScorePayload -> json.encodeToString(payloadObj)
             is SetPlayerStatusPayload -> json.encodeToString(payloadObj)
             is CancelInvitePayload -> json.encodeToString(payloadObj)
             else -> json.encodeToString(payloadObj.toString())
         }
-        println("[TcpSocketClient] SEND type=$type payload=$payloadStr")
         val msg = Message(type = type, payload = payloadStr)
         sendRaw(json.encodeToString(msg))
     }
@@ -156,7 +194,6 @@ class TcpSocketClient private constructor() {
                 if (currentWriter != null) {
                     currentWriter.println(jsonMessage)
                     messagesSent.incrementAndGet()
-                    println("[TcpSocketClient] Sent: $jsonMessage")
                 } else {
                     println("[TcpSocketClient] Failed to send, writer is null after waiting: $jsonMessage")
                 }
@@ -166,10 +203,22 @@ class TcpSocketClient private constructor() {
         }
     }
 
+    /** Explicit disconnect (logout): stops automatic reconnection. */
     @Synchronized
     fun disconnect() {
+        keepConnected = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        closeSocket()
+    }
+
+    @Synchronized
+    private fun closeSocket() {
         connectJob?.cancel()
         connectJob = null
+
+        heartbeatJob?.cancel()
+        heartbeatJob = null
 
         readerJob?.cancel()
         readerJob = null

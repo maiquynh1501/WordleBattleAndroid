@@ -5,33 +5,32 @@ import org.jetbrains.exposed.sql.SchemaUtils
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.and
-import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.lowerCase
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
 import java.security.MessageDigest
-import java.util.UUID
 
-object PlayersTable : Table("players") {
+// Table names follow the textbook convention tblXxx (renamed from players / match_history, see renameLegacyTables)
+object PlayersTable : Table("tblPlayer") {
     val id = varchar("id", 64)
-    val username = varchar("username", 32).uniqueIndex()
+    // Index and foreign key names are fixed so that renamed legacy tables keep their existing constraints
+    val username = varchar("username", 32).uniqueIndex("players_username_unique")
     val passwordHash = varchar("password_hash", 128)
     val pvpScore = double("pvp_score").default(0.0)
     val pveScore = double("pve_score").default(0.0)
-    val totalScore = double("total_score").default(0.0)
 
     override val primaryKey = PrimaryKey(id)
 }
 
-object MatchHistoryTable : Table("match_history") {
+object MatchHistoryTable : Table("tblMatchHistory") {
     val id = varchar("id", 128)
     val matchId = varchar("match_id", 128)
-    val playerId = varchar("player_id", 128)
+    val playerId = varchar("player_id", 128).references(PlayersTable.id, fkName = "fk_match_history_player_id__id")
     val opponentId = varchar("opponent_id", 128)
     val opponentUsername = varchar("opponent_username", 128)
     val opponentTotalScore = double("opponent_total_score").default(0.0)
     val result = varchar("result", 16) // "win" | "draw" | "loss"
-    val score = double("score").default(0.0)
     val myGuesses = integer("my_guesses").default(0)
     val opponentGuesses = integer("opponent_guesses").default(0)
     val myTime = double("my_time").default(0.0)
@@ -39,30 +38,26 @@ object MatchHistoryTable : Table("match_history") {
     val mode = varchar("mode", 16) // "pvp" | "pve"
     val secretWord = varchar("secret_word", 16).default("")
     val createdAt = long("created_at")
-    val date = varchar("date", 32)
 
     override val primaryKey = PrimaryKey(id)
-}
 
-object ScoreAuditTable : Table("score_audit_log") {
-    val id = varchar("id", 64)
-    val playerId = varchar("player_id", 64)
-    val username = varchar("username", 32)
-    val previousPvpScore = double("previous_pvp_score")
-    val previousPveScore = double("previous_pve_score")
-    val previousTotalScore = double("previous_total_score")
-    val newPvpScore = double("new_pvp_score")
-    val newPveScore = double("new_pve_score")
-    val newTotalScore = double("new_total_score")
-    val reason = varchar("reason", 255)
-    val timestamp = long("timestamp")
-
-    override val primaryKey = PrimaryKey(id)
+    init {
+        // A player can have at most one record per match (prevents double scoring at the DB level)
+        uniqueIndex("uq_match_history_match_player", matchId, playerId)
+    }
 }
 
 object DatabaseFactory {
+    // Old bot names (lowercase) -> current bot label, used only by the migration in init()
+    private val LEGACY_BOT_RENAMES: Map<String, List<String>> = mapOf(
+        "Bot - Dễ" to listOf("rookie99", "noobplayer"),
+        "Bot - Trung bình" to listOf("lexibot", "alphaguesser"),
+        "Bot - Khó" to listOf("wordmaster", "quicktyper")
+    )
+
     fun init(
-        jdbcUrl: String = System.getenv("DB_URL") ?: "jdbc:h2:file:./server_data/wordle_server_db;DB_CLOSE_DELAY=-1",
+        // AUTO_SERVER lets H2 Console / DBeaver open the same file while the game server is running
+        jdbcUrl: String = System.getenv("DB_URL") ?: "jdbc:h2:file:./server_data/wordle_server_db;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE",
         driver: String = if (jdbcUrl.startsWith("jdbc:postgresql")) "org.postgresql.Driver" else "org.h2.Driver",
         user: String = System.getenv("DB_USER") ?: "sa",
         pass: String = System.getenv("DB_PASS") ?: ""
@@ -76,83 +71,33 @@ object DatabaseFactory {
             user = user,
             password = pass
         )
+        renameLegacyTables()
+        // Create missing tables/columns first. Constraints that existing legacy data violates
+        // are retried after the data migrations below.
+        applySchemaChanges()
+        // Legacy databases still have the derived columns: use them once, then drop them
+        migrateLegacyTotalScore()
+        dropDerivedColumns()
         transaction {
-            SchemaUtils.createMissingTablesAndColumns(PlayersTable, MatchHistoryTable, ScoreAuditTable)
-            // Database migration for existing player data:
-            // If a player has legacy total_score > 0, but pvp_score and pve_score are 0.0,
-            // migrate the legacy score to pvp_score (since legacy server only tracked competitive PvP).
-            PlayersTable.update({
-                (PlayersTable.totalScore greater 0.0) and (PlayersTable.pvpScore eq 0.0) and (PlayersTable.pveScore eq 0.0)
-            }) {
-                it[pvpScore] = PlayersTable.totalScore
-            }
-
             // Also reconcile pvpScore with match_history if match_history has higher verified score
             try {
                 val pvpHistoryTotals = MatchHistoryTable.selectAll()
                     .where { MatchHistoryTable.mode eq "pvp" }
                     .groupBy { it[MatchHistoryTable.playerId] }
                 for ((playerId, records) in pvpHistoryTotals) {
-                    val sumScore: Double = records.map { row -> row[MatchHistoryTable.score] }.sum()
+                    val sumScore: Double = records.sumOf { row -> scoreForResult(row[MatchHistoryTable.result]) }
                     val playerRow = PlayersTable.selectAll().where { PlayersTable.id eq playerId }.singleOrNull()
                     if (playerRow != null) {
                         val curPvp = playerRow[PlayersTable.pvpScore]
                         if (sumScore > curPvp) {
-                            val pve = playerRow[PlayersTable.pveScore]
                             PlayersTable.update({ PlayersTable.id eq playerId }) {
                                 it[pvpScore] = sumScore
-                                it[totalScore] = sumScore + pve
                             }
                         }
                     }
                 }
             } catch (e: Exception) {
                 println("[Database] Match history reconciliation error: ${e.message}")
-            }
-
-            // Safe audit & reconciliation specifically for player 'minh':
-            // Verify all actual PvP records in MatchHistoryTable. If pvpScore in PlayersTable
-            // has an unverified ghost baseline (e.g. 9.0 vs verified 5.5 from 9 real matches),
-            // reconcile pvpScore to match verified match history, log previous values in ScoreAuditTable for rollback,
-            // and update totalScore = pvpScore + pveScore without touching any other players.
-            try {
-                val minhRow = PlayersTable.selectAll().where { PlayersTable.username eq "minh" }.singleOrNull()
-                if (minhRow != null) {
-                    val pid = minhRow[PlayersTable.id]
-                    val curPvp = minhRow[PlayersTable.pvpScore]
-                    val curPve = minhRow[PlayersTable.pveScore]
-                    val curTotal = minhRow[PlayersTable.totalScore]
-
-                    val minhPvpRecords = MatchHistoryTable.selectAll()
-                        .where { (MatchHistoryTable.playerId eq pid) and (MatchHistoryTable.mode eq "pvp") }
-                        .toList()
-                    val pvpSum = minhPvpRecords.map { it[MatchHistoryTable.score] }.sum()
-
-                    // Only reconcile if minh has verified PvP history and curPvp exceeds pvpSum (due to unverified ghost baseline 3.5)
-                    if (minhPvpRecords.isNotEmpty() && curPvp > pvpSum) {
-                        val newTotal = pvpSum + curPve
-                        ScoreAuditTable.insert {
-                            it[id] = UUID.randomUUID().toString()
-                            it[playerId] = pid
-                            it[username] = "minh"
-                            it[previousPvpScore] = curPvp
-                            it[previousPveScore] = curPve
-                            it[previousTotalScore] = curTotal
-                            it[newPvpScore] = pvpSum
-                            it[newPveScore] = curPve
-                            it[newTotalScore] = newTotal
-                            it[reason] = "Reconcile pvpScore to match verified history (${minhPvpRecords.size} matches = $pvpSum). Deduct unverified legacy ghost baseline (${curPvp - pvpSum})."
-                            it[timestamp] = System.currentTimeMillis()
-                        }
-                        PlayersTable.update({ PlayersTable.id eq pid }) {
-                            it[pvpScore] = pvpSum
-                            it[totalScore] = newTotal
-                        }
-                        println("[DatabaseFactory] Reconciled 'minh': pvpScore $curPvp -> $pvpSum, totalScore $curTotal -> $newTotal (backup saved in ScoreAuditTable)")
-                    }
-                }
-            } catch (e: Exception) {
-                println("[DatabaseFactory] Minh score reconciliation error: ${e.message}")
             }
 
             // Also normalize legacy MatchHistoryTable records where playerId was stored as username instead of UUID
@@ -168,20 +113,94 @@ object DatabaseFactory {
                 println("[Database] Match history player ID normalization error: ${e.message}")
             }
 
-            // Ensure total_score = pvp_score + pve_score for all players
-            PlayersTable.selectAll().forEach { row ->
-                val pid = row[PlayersTable.id]
-                val pvp = row[PlayersTable.pvpScore]
-                val pve = row[PlayersTable.pveScore]
-                val expectedTotal = pvp + pve
-                if (row[PlayersTable.totalScore] != expectedTotal) {
-                    PlayersTable.update({ PlayersTable.id eq pid }) {
-                        it[totalScore] = expectedTotal
+            // One-time rename: PvE history from the old named bots now uses the unnamed per-difficulty bots
+            try {
+                for ((newName, oldNames) in LEGACY_BOT_RENAMES) {
+                    MatchHistoryTable.update({
+                        (MatchHistoryTable.mode eq "pve") and (MatchHistoryTable.opponentUsername.lowerCase() inList oldNames)
+                    }) {
+                        it[opponentUsername] = newName
                     }
                 }
+            } catch (e: Exception) {
+                println("[Database] Legacy bot rename error: ${e.message}")
             }
         }
+        // Second pass: add constraints (FK, unique index) now that legacy rows are normalized
+        applySchemaChanges()
+        // score_audit_log was created by older builds but never written to
+        transaction { exec("DROP TABLE IF EXISTS score_audit_log") }
         println("[Database] Connected to $jdbcUrl ($driver)")
+    }
+
+    /**
+     * Older builds named the tables players / match_history. Rename them to the tblXxx names
+     * before Exposed creates anything, so existing rows and constraints are kept.
+     */
+    private fun renameLegacyTables() {
+        for ((old, table) in listOf("players" to PlayersTable, "match_history" to MatchHistoryTable)) {
+            try {
+                transaction { exec("ALTER TABLE $old RENAME TO ${table.nameInDatabaseCase()}") }
+            } catch (_: Exception) {
+                // Fresh database, or already renamed
+            }
+        }
+    }
+
+    /**
+     * Older builds stored only total_score (competitive PvP points). Move it into pvp_score
+     * for players whose split scores are still empty, before the column is dropped.
+     */
+    private fun migrateLegacyTotalScore() {
+        try {
+            transaction {
+                exec("UPDATE ${PlayersTable.nameInDatabaseCase()} SET pvp_score = total_score WHERE total_score > 0 AND pvp_score = 0 AND pve_score = 0")
+            }
+        } catch (_: Exception) {
+            // No legacy total_score column: nothing to migrate
+        }
+    }
+
+    /**
+     * total_score (= pvp_score + pve_score), match_history.score (from result) and
+     * match_history.date (from created_at) are derived attributes, computed when rows are read.
+     */
+    private fun dropDerivedColumns() {
+        val players = transaction { PlayersTable.nameInDatabaseCase() }
+        val history = transaction { MatchHistoryTable.nameInDatabaseCase() }
+        for (sql in listOf(
+            "ALTER TABLE $players DROP COLUMN IF EXISTS total_score",
+            "ALTER TABLE $history DROP COLUMN IF EXISTS score",
+            "ALTER TABLE $history DROP COLUMN IF EXISTS date",
+            // Exposed quoted these keyword names when it created them, so H2 stores them in lowercase
+            "ALTER TABLE $history DROP COLUMN IF EXISTS \"date\"",
+            "ALTER TABLE $history DROP COLUMN IF EXISTS \"score\""
+        )) {
+            try {
+                transaction { exec(sql) }
+            } catch (e: Exception) {
+                println("[Database] Could not drop derived column: $sql (${e.message})")
+            }
+        }
+    }
+
+    /**
+     * Runs each pending schema statement in its own transaction so that one constraint
+     * rejected by legacy data (e.g. an orphan player_id) is logged instead of aborting startup.
+     */
+    private fun applySchemaChanges() {
+        val statements = transaction {
+            SchemaUtils.statementsRequiredToActualizeScheme(PlayersTable, MatchHistoryTable)
+        }
+        for (sql in statements) {
+            try {
+                transaction { exec(sql) }
+            } catch (e: Exception) {
+                // Exposed cannot always detect existing H2 unique constraints and re-proposes them
+                if (e.message?.contains("already exists", ignoreCase = true) == true) continue
+                println("[Database] Schema change skipped (existing data violates it): $sql (${e.message})")
+            }
+        }
     }
 
     fun hashPassword(password: String): String {

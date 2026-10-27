@@ -11,7 +11,9 @@ data class Message(
 @Serializable
 data class LoginRequestPayload(
     val username: String,
-    val password: String = ""
+    val password: String = "",
+    // SHA-256 of the password, used for automatic re-login from the stored session
+    val passwordHash: String = ""
 )
 
 @Serializable
@@ -48,7 +50,10 @@ data class PveMatchResultPayload(
     val result: String,
     val guesses: Int = 0,
     val timeSeconds: Double = 0.0,
-    val opponentUsername: String = "Wordle Bot",
+    val opponentId: String = "bot",
+    val opponentUsername: String = "Bot",
+    val opponentGuesses: Int = 6,
+    val secretWord: String = "",
     val matchId: String = ""
 )
 
@@ -158,12 +163,6 @@ data class OpponentDto(
     val id: String,
     val username: String,
     val totalScore: Double
-)
-
-@Serializable
-data class MatchReadyPayload(
-    val matchId: String,
-    val opponent: OpponentDto
 )
 
 @Serializable

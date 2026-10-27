@@ -1,13 +1,10 @@
 package com.example.wordlebattle.server
 
-import com.example.wordlebattle.server.auth.AuthService
-import com.example.wordlebattle.server.challenge.ChallengeService
+import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
-import com.example.wordlebattle.server.match.MatchSessionManager
+import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
-import com.example.wordlebattle.server.network.MessageRouter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -15,23 +12,18 @@ import java.net.ServerSocket
 
 const val SERVER_PORT = 9090
 
+// Clients send PING every 10s; a connection silent for this long is treated as dead
+const val CLIENT_READ_TIMEOUT_MS = 30_000
+
+// How long a player who drops mid-PvP-match has to reconnect before forfeiting
+const val PVP_RECONNECT_GRACE_MS = 15_000L
+
 fun main() = runBlocking {
     DatabaseFactory.init()
-    val playerRepository = PostgresPlayerRepository()
-    val matchHistoryRepository = com.example.wordlebattle.server.db.PostgresMatchHistoryRepository()
-    val leaderboardService = com.example.wordlebattle.server.leaderboard.LeaderboardService(playerRepository, matchHistoryRepository)
-    val authService = AuthService(playerRepository, autoCreateOnLogin = false)
-    val connectionManager = ConnectionManager()
-    val matchSessionManager = MatchSessionManager(connectionManager, playerRepository, matchHistoryRepository = matchHistoryRepository)
-    val challengeService = ChallengeService(connectionManager, matchSessionManager)
-    val router = MessageRouter(
-        authService = authService,
-        connectionManager = connectionManager,
-        challengeService = challengeService,
-        matchSessionManager = matchSessionManager,
-        playerRepository = playerRepository,
-        matchHistoryRepository = matchHistoryRepository,
-        leaderboardService = leaderboardService
+    val controller = ServerController(
+        playerRepository = ExposedPlayerRepository(),
+        matchHistoryRepository = ExposedMatchHistoryRepository(),
+        reconnectGraceMs = PVP_RECONNECT_GRACE_MS
     )
 
     println("==================================================")
@@ -45,6 +37,7 @@ fun main() = runBlocking {
 
         while (true) {
             val socket = serverSocket.accept()
+            socket.soTimeout = CLIENT_READ_TIMEOUT_MS
             val connection = ClientConnection(socket)
             println("[Server] Client connected: ${connection.id} (${socket.inetAddress.hostAddress}:${socket.port})")
 
@@ -52,12 +45,12 @@ fun main() = runBlocking {
                 try {
                     while (true) {
                         val line = connection.readLine() ?: break
-                        router.handleMessage(connection, line)
+                        controller.handleMessage(connection, line)
                     }
                 } catch (e: Exception) {
                     println("[Server] Error on connection ${connection.id}: ${e.message}")
                 } finally {
-                    connectionManager.handleDisconnect(connection)
+                    controller.handleDisconnect(connection)
                     connection.close()
                     println("[Server] Client disconnected: ${connection.id}")
                 }

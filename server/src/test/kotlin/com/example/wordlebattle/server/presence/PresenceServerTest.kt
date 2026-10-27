@@ -1,12 +1,10 @@
 package com.example.wordlebattle.server.presence
 
-import com.example.wordlebattle.server.auth.AuthService
+import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.auth.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
-import com.example.wordlebattle.server.network.MessageRouter
 import com.example.wordlebattle.server.protocol.Message
 import com.example.wordlebattle.server.protocol.OnlinePlayerDto
 import com.example.wordlebattle.server.protocol.OnlinePlayersUpdatePayload
@@ -29,25 +27,17 @@ import java.net.Socket
 
 class PresenceServerTest {
 
-    private lateinit var playerRepository: PostgresPlayerRepository
-    private lateinit var authService: AuthService
-    private lateinit var connectionManager: ConnectionManager
+    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
     private var testServer: TestTcpServer? = null
 
     class TestTcpServer(
-        val authService: AuthService,
-        val connectionManager: ConnectionManager,
-        val playerRepository: PostgresPlayerRepository? = null
+        private val controller: ServerController
     ) {
         val serverSocket = ServerSocket(0)
         val port: Int = serverSocket.localPort
-        private val router = MessageRouter(
-            authService = authService,
-            connectionManager = connectionManager,
-            playerRepository = playerRepository
-        )
         private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         @Volatile
         private var isRunning = true
@@ -62,11 +52,11 @@ class PresenceServerTest {
                             try {
                                 while (true) {
                                     val line = connection.readLine() ?: break
-                                    router.handleMessage(connection, line)
+                                    controller.handleMessage(connection, line)
                                 }
                             } catch (_: Exception) {
                             } finally {
-                                connectionManager.handleDisconnect(connection)
+                                controller.handleDisconnect(connection)
                                 connection.close()
                             }
                         }
@@ -114,9 +104,8 @@ class PresenceServerTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:presence_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = PostgresPlayerRepository()
-        authService = AuthService(playerRepository)
-        connectionManager = ConnectionManager()
+        playerRepository = ExposedPlayerRepository()
+        controller = ServerController(playerRepository)
     }
 
     @After
@@ -125,7 +114,7 @@ class PresenceServerTest {
     }
 
     private fun startServer(): TestTcpServer {
-        val server = TestTcpServer(authService, connectionManager, playerRepository)
+        val server = TestTcpServer(controller)
         testServer = server
         return server
     }
@@ -148,7 +137,7 @@ class PresenceServerTest {
         val loginResp = clientA.readLineWithTimeout()
         assertNotNull("Must receive LOGIN_RESPONSE", loginResp)
 
-        val onlinePlayers = connectionManager.getAllOnlinePlayers()
+        val onlinePlayers = controller.getAllOnlinePlayers()
         assertEquals(1, onlinePlayers.size)
         assertEquals(alice.id, onlinePlayers[0].id)
         assertEquals("alice", onlinePlayers[0].username)
@@ -173,7 +162,7 @@ class PresenceServerTest {
         sendLogin(clientB, "bob", "pass456")
         assertNotNull(clientB.readLineWithTimeout()) // LOGIN_RESPONSE
 
-        val onlinePlayers = connectionManager.getAllOnlinePlayers()
+        val onlinePlayers = controller.getAllOnlinePlayers()
         assertEquals(2, onlinePlayers.size)
         val usernames = onlinePlayers.map { it.username }
         assertTrue(usernames.contains("alice"))
@@ -286,7 +275,7 @@ class PresenceServerTest {
         assertEquals("alice", payload.players[0].username)
 
         // ConnectionManager online list only has A
-        val onlinePlayers = connectionManager.getAllOnlinePlayers()
+        val onlinePlayers = controller.getAllOnlinePlayers()
         assertEquals(1, onlinePlayers.size)
         assertEquals("alice", onlinePlayers[0].username)
 
@@ -326,7 +315,7 @@ class PresenceServerTest {
         assertNotNull(client1.readLineWithTimeout()) // LOGIN_RESPONSE
         assertNotNull(client1.readLineWithTimeout()) // ONLINE_PLAYERS_UPDATE
 
-        assertEquals(1, connectionManager.getActiveSessionsCount())
+        assertEquals(1, controller.getActiveSessionsCount())
 
         // Charlie logs in on second client
         val client2 = TestTcpClient(server.port)
@@ -335,7 +324,7 @@ class PresenceServerTest {
         assertNotNull(client2.readLineWithTimeout()) // ONLINE_PLAYERS_UPDATE
 
         // Still only 1 active session for Charlie
-        assertEquals(1, connectionManager.getActiveSessionsCount())
+        assertEquals(1, controller.getActiveSessionsCount())
 
         // client1 socket was closed by duplicate login detection
         val client1Read = client1.readLineWithTimeout(500)

@@ -1,12 +1,10 @@
 package com.example.wordlebattle.server.challenge
 
-import com.example.wordlebattle.server.auth.AuthService
+import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.auth.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
-import com.example.wordlebattle.server.network.MessageRouter
 import com.example.wordlebattle.server.protocol.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,22 +25,17 @@ import java.net.Socket
 
 class ChallengeServerTest {
 
-    private lateinit var playerRepository: PostgresPlayerRepository
-    private lateinit var authService: AuthService
-    private lateinit var connectionManager: ConnectionManager
-    private lateinit var challengeService: ChallengeService
+    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
     private var testServer: TestTcpServer? = null
 
     class TestTcpServer(
-        authService: AuthService,
-        connectionManager: ConnectionManager,
-        challengeService: ChallengeService
+        private val controller: ServerController
     ) {
         val serverSocket = ServerSocket(0)
         val port: Int = serverSocket.localPort
-        private val router = MessageRouter(authService, connectionManager, challengeService)
         private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         @Volatile
         private var isRunning = true
@@ -57,11 +50,11 @@ class ChallengeServerTest {
                             try {
                                 while (true) {
                                     val line = connection.readLine() ?: break
-                                    router.handleMessage(connection, line)
+                                    controller.handleMessage(connection, line)
                                 }
                             } catch (_: Exception) {
                             } finally {
-                                connectionManager.handleDisconnect(connection)
+                                controller.handleDisconnect(connection)
                                 connection.close()
                             }
                         }
@@ -109,10 +102,8 @@ class ChallengeServerTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:challenge_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = PostgresPlayerRepository()
-        authService = AuthService(playerRepository)
-        connectionManager = ConnectionManager()
-        challengeService = ChallengeService(connectionManager)
+        playerRepository = ExposedPlayerRepository()
+        controller = ServerController(playerRepository)
     }
 
     @After
@@ -121,7 +112,7 @@ class ChallengeServerTest {
     }
 
     private fun startServer(): TestTcpServer {
-        val server = TestTcpServer(authService, connectionManager, challengeService)
+        val server = TestTcpServer(controller)
         testServer = server
         return server
     }
@@ -207,16 +198,16 @@ class ChallengeServerTest {
         assertFalse(resultPayload.accepted)
         assertEquals("rejected", resultPayload.reason)
 
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
     }
 
     @Test
-    fun test3_BAccept_BothReceiveMatchReadyWithSameMatchId() {
-        // CASE 3: B accept -> A và B nhận MATCH_READY cùng matchId
+    fun test3_BAccept_BothReceiveGameStartWithSameMatchId() {
+        // CASE 3: B accept -> A và B nhận GAME_START cùng matchId
         val alice = playerRepository.createPlayer("alice", "pass123")
         val bob = playerRepository.createPlayer("bob", "pass456")
         val server = startServer()
@@ -233,7 +224,7 @@ class ChallengeServerTest {
 
         respondInvite(clientB, alice.id, accept = true)
 
-        // Read messages for A (A gets ONLINE_PLAYERS_UPDATE and MATCH_READY)
+        // Read messages for A (A gets ONLINE_PLAYERS_UPDATE and GAME_START)
         val line1A = clientA.readLineWithTimeout()
         val line2A = clientA.readLineWithTimeout()
         assertNotNull(line1A)
@@ -242,13 +233,13 @@ class ChallengeServerTest {
         val msg1A = json.decodeFromString<Message>(line1A!!)
         val msg2A = json.decodeFromString<Message>(line2A!!)
 
-        val matchReadyA = if (msg1A.type == "MATCH_READY") msg1A else msg2A
-        assertEquals("MATCH_READY", matchReadyA.type)
-        val payloadA = json.decodeFromString<MatchReadyPayload>(matchReadyA.payload)
+        val matchReadyA = if (msg1A.type == "GAME_START") msg1A else msg2A
+        assertEquals("GAME_START", matchReadyA.type)
+        val payloadA = json.decodeFromString<GameStartPayload>(matchReadyA.payload)
         assertEquals(bob.id, payloadA.opponent.id)
         assertEquals("bob", payloadA.opponent.username)
 
-        // Read messages for B (B gets ONLINE_PLAYERS_UPDATE and MATCH_READY)
+        // Read messages for B (B gets ONLINE_PLAYERS_UPDATE and GAME_START)
         val line1B = clientB.readLineWithTimeout()
         val line2B = clientB.readLineWithTimeout()
         assertNotNull(line1B)
@@ -257,9 +248,9 @@ class ChallengeServerTest {
         val msg1B = json.decodeFromString<Message>(line1B!!)
         val msg2B = json.decodeFromString<Message>(line2B!!)
 
-        val matchReadyB = if (msg1B.type == "MATCH_READY") msg1B else msg2B
-        assertEquals("MATCH_READY", matchReadyB.type)
-        val payloadB = json.decodeFromString<MatchReadyPayload>(matchReadyB.payload)
+        val matchReadyB = if (msg1B.type == "GAME_START") msg1B else msg2B
+        assertEquals("GAME_START", matchReadyB.type)
+        val payloadB = json.decodeFromString<GameStartPayload>(matchReadyB.payload)
         assertEquals(alice.id, payloadB.opponent.id)
         assertEquals("alice", payloadB.opponent.username)
 
@@ -267,8 +258,8 @@ class ChallengeServerTest {
         assertEquals(payloadA.matchId, payloadB.matchId)
 
         // Both are now "busy"
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -337,7 +328,7 @@ class ChallengeServerTest {
         clientA.readLineWithTimeout()
 
         // Set Alice status to busy
-        connectionManager.setPlayerStatus(alice.id, "busy")
+        controller.setPlayerStatus(alice.id, "busy")
 
         sendInvite(clientA, bob.id)
 
@@ -369,7 +360,7 @@ class ChallengeServerTest {
         clientA.readLineWithTimeout()
 
         // Set Bob status to busy
-        connectionManager.setPlayerStatus(bob.id, "busy")
+        controller.setPlayerStatus(bob.id, "busy")
 
         sendInvite(clientA, bob.id)
 
@@ -403,7 +394,7 @@ class ChallengeServerTest {
         sendInvite(clientA, bob.id)
         clientB.readLineWithTimeout() // B receives RECEIVE_INVITE
 
-        assertEquals(1, challengeService.getPendingInvitesCount())
+        assertEquals(1, controller.getPendingInvitesCount())
 
         // B disconnects
         clientB.close()
@@ -423,7 +414,7 @@ class ChallengeServerTest {
         assertFalse(payload.accepted)
         assertEquals("target_disconnected", payload.reason)
 
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         clientA.close()
     }
@@ -445,7 +436,7 @@ class ChallengeServerTest {
         sendInvite(clientA, bob.id)
         clientB.readLineWithTimeout() // B receives RECEIVE_INVITE
 
-        assertEquals(1, challengeService.getPendingInvitesCount())
+        assertEquals(1, controller.getPendingInvitesCount())
 
         // A disconnects
         clientA.close()
@@ -453,11 +444,11 @@ class ChallengeServerTest {
         // Give server brief moment to handle disconnect
         clientB.readLineWithTimeout() // online update without Alice
 
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         // B attempts to respond to now-gone invite
         respondInvite(clientB, alice.id, accept = true)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientB.close()
     }
@@ -489,7 +480,7 @@ class ChallengeServerTest {
         sendInvite(clientC, bob.id)
         clientB.readLineWithTimeout() // B receives invite from Charlie
 
-        assertEquals(2, challengeService.getPendingInvitesCount())
+        assertEquals(2, controller.getPendingInvitesCount())
 
         // Bob accepts Alice
         respondInvite(clientB, alice.id, accept = true)
@@ -509,12 +500,12 @@ class ChallengeServerTest {
         assertTrue("Charlie must be notified target is busy", charlieReceivedTargetBusy)
 
         // All pending invites involving B are cleaned up
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         // Bob is busy, Alice is busy, Charlie is idle
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
-        assertEquals("idle", connectionManager.getPlayerSession(charlie.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(charlie.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -549,8 +540,8 @@ class ChallengeServerTest {
         respondInvite(clientB, alice.id, accept = true)
 
         // Ensure no new match or crash
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -559,15 +550,15 @@ class ChallengeServerTest {
     @Test
     fun test12_NoSecretWordInChallengePhase() {
         // CASE 12: Không tạo secretWord trong Challenge phase
-        val matchFields = MatchReadyPayload::class.java.declaredFields.map { it.name }
-        assertFalse("MatchReadyPayload must not contain secretWord", matchFields.contains("secretWord"))
-        assertFalse("MatchReadyPayload must not contain secret_word", matchFields.contains("secret_word"))
+        val matchFields = GameStartPayload::class.java.declaredFields.map { it.name }
+        assertFalse("GameStartPayload must not contain secretWord", matchFields.contains("secretWord"))
+        assertFalse("GameStartPayload must not contain secret_word", matchFields.contains("secret_word"))
 
         val opponentFields = OpponentDto::class.java.declaredFields.map { it.name }
         assertFalse("OpponentDto must not contain secretWord", opponentFields.contains("secretWord"))
         assertFalse("OpponentDto must not contain secret_word", opponentFields.contains("secret_word"))
 
-        val sampleMatch = MatchReadyPayload(
+        val sampleMatch = GameStartPayload(
             matchId = "test-match",
             opponent = OpponentDto(id = "opp-id", username = "opp", totalScore = 5.0)
         )

@@ -80,7 +80,7 @@ Khi server khởi động thành công, màn hình sẽ hiển thị:
   Wordle Battle Kotlin/JVM TCP Server (PvP Match Active)
   Port: 9090
 ==================================================
-[Database] Connected to jdbc:h2:file:./server_data/wordle_server_db;DB_CLOSE_DELAY=-1 (org.h2.Driver)
+[Database] Connected to jdbc:h2:file:./server_data/wordle_server_db;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE (org.h2.Driver)
 [Server] Listening for TCP connections on port 9090...
 ```
 

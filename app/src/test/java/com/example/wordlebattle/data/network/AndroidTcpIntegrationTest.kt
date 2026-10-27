@@ -1,6 +1,6 @@
 package com.example.wordlebattle.data.network
 
-import com.example.wordlebattle.data.repository.TcpPvPRepositoryImpl
+import com.example.wordlebattle.data.controller.ClientController
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -36,8 +36,8 @@ class AndroidTcpIntegrationTest {
     fun tearDown() {
         try {
             TcpSocketClient.getInstance().disconnect()
-            TcpPvPRepositoryImpl.getInstance().currentUserId = null
-            TcpPvPRepositoryImpl.getInstance().currentUsername = null
+            ClientController.getInstance().currentUserId = null
+            ClientController.getInstance().currentUsername = null
             mockServerSocket?.close()
         } catch (_: Exception) {}
         serverThread?.interrupt()
@@ -133,8 +133,8 @@ class AndroidTcpIntegrationTest {
         serverThread = Thread {
             try {
                 val clientSocket = mockServerSocket!!.accept()
-                val reader = BufferedReader(InputStreamReader(clientSocket.getInputStream()))
-                val writer = PrintWriter(clientSocket.getOutputStream(), true)
+                val reader = BufferedReader(InputStreamReader(clientSocket.getInputStream(), Charsets.UTF_8))
+                val writer = PrintWriter(java.io.OutputStreamWriter(clientSocket.getOutputStream(), Charsets.UTF_8), true)
 
                 // 1. Read LOGIN
                 val loginLine = reader.readLine()
@@ -221,8 +221,8 @@ class AndroidTcpIntegrationTest {
 
         // Client connects
         val client = Socket("127.0.0.1", serverPort)
-        val clientWriter = PrintWriter(client.getOutputStream(), true)
-        val clientReader = BufferedReader(InputStreamReader(client.getInputStream()))
+        val clientWriter = PrintWriter(java.io.OutputStreamWriter(client.getOutputStream(), Charsets.UTF_8), true)
+        val clientReader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
 
         // 1. Send LOGIN
         val loginMsg = Message(type = "LOGIN", payload = json.encodeToString(LoginRequestPayload("alice")))
@@ -293,8 +293,8 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val writer = PrintWriter(socket.getOutputStream(), true)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                val writer = PrintWriter(java.io.OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
 
                 val line = reader.readLine()
                 if (line != null) {
@@ -317,7 +317,7 @@ class AndroidTcpIntegrationTest {
         }
         serverThread?.start()
 
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         val result = repo.loginWithServer("alice", "secret123")
 
         assertTrue("Expected login to succeed", result.isSuccess)
@@ -335,8 +335,8 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val writer = PrintWriter(socket.getOutputStream(), true)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                val writer = PrintWriter(java.io.OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
 
                 while (true) {
                     val line = reader.readLine() ?: break
@@ -357,7 +357,7 @@ class AndroidTcpIntegrationTest {
         }
         serverThread?.start()
 
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         val result = repo.loginWithServer("bob_wrong", "wrong_pass")
 
         assertTrue("Expected login to fail", result.isFailure)
@@ -373,8 +373,8 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val writer = PrintWriter(socket.getOutputStream(), true)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                val writer = PrintWriter(java.io.OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
 
                 val line = reader.readLine()
                 if (line != null) {
@@ -395,7 +395,7 @@ class AndroidTcpIntegrationTest {
         }
         serverThread?.start()
 
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         val result = repo.loginWithServer("bob", "bobpass")
 
         assertTrue("Expected login to succeed", result.isSuccess)
@@ -421,7 +421,7 @@ class AndroidTcpIntegrationTest {
         val decodedPayload = json.decodeFromString<AllPlayersResponsePayload>(decodedMsg.payload)
         assertEquals(3, decodedPayload.players.size)
 
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         repo.currentUserId = "self-id"
         repo.currentUsername = "alice"
 
@@ -479,7 +479,7 @@ class AndroidTcpIntegrationTest {
 
     @Test
     fun testHandleRegisterResponseSuccess() {
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         repo.currentUserId = null
         repo.currentUsername = null
 
@@ -506,7 +506,7 @@ class AndroidTcpIntegrationTest {
 
     @Test
     fun testHandleRegisterResponseDuplicateError() {
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         repo.currentUserId = null
         repo.currentUsername = null
 
@@ -534,8 +534,8 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val writer = PrintWriter(socket.getOutputStream(), true)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                val writer = PrintWriter(java.io.OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
 
                 while (true) {
                     val line = reader.readLine() ?: break
@@ -557,7 +557,7 @@ class AndroidTcpIntegrationTest {
         }
         serverThread?.start()
 
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         val result = repo.registerWithServer("newbie_player", "mypass123")
 
         assertTrue("Expected register to succeed", result.isSuccess)
@@ -575,8 +575,8 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val writer = PrintWriter(socket.getOutputStream(), true)
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                val writer = PrintWriter(java.io.OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8), true)
 
                 while (true) {
                     val line = reader.readLine() ?: break
@@ -596,7 +596,7 @@ class AndroidTcpIntegrationTest {
         }
         serverThread?.start()
 
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         val result = repo.registerWithServer("existing_user", "mypass123")
 
         assertTrue("Expected register to fail", result.isFailure)
@@ -615,12 +615,16 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val line = reader.readLine()
-                if (line != null) {
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                // ClientController (app-wide singleton) may flush its own queued requests first: skip them
+                while (true) {
+                    val line = reader.readLine() ?: break
                     val msg = json.decodeFromString<Message>(line)
-                    receivedType = msg.type
-                    receivedPayload = msg.payload
+                    if (msg.type == "SET_PLAYER_STATUS") {
+                        receivedType = msg.type
+                        receivedPayload = msg.payload
+                        break
+                    }
                 }
                 latch.countDown()
             } catch (_: Exception) {}
@@ -649,12 +653,16 @@ class AndroidTcpIntegrationTest {
             try {
                 val server = mockServerSocket ?: return@Thread
                 val socket = server.accept()
-                val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
-                val line = reader.readLine()
-                if (line != null) {
+                val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+                // ClientController (app-wide singleton) may flush its own queued requests first: skip them
+                while (true) {
+                    val line = reader.readLine() ?: break
                     val msg = json.decodeFromString<Message>(line)
-                    receivedType = msg.type
-                    receivedPayload = msg.payload
+                    if (msg.type == "CANCEL_INVITE") {
+                        receivedType = msg.type
+                        receivedPayload = msg.payload
+                        break
+                    }
                 }
                 latch.countDown()
             } catch (_: Exception) {}
@@ -674,7 +682,7 @@ class AndroidTcpIntegrationTest {
 
     @Test
     fun testInviteResultTargetBusyClearsPendingStateAndMarksTargetBusy() = runBlocking {
-        val repo = TcpPvPRepositoryImpl.getInstance()
+        val repo = ClientController.getInstance()
         repo.currentUserId = "alice-id"
 
         // Put Bob in online list as idle

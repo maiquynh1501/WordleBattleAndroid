@@ -1,5 +1,6 @@
 package com.example.wordlebattle.data.repository
 
+import com.example.wordlebattle.data.model.LeaderboardEntry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

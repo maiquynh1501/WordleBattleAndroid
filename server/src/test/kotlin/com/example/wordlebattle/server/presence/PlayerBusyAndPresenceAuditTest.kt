@@ -1,16 +1,11 @@
 package com.example.wordlebattle.server.presence
 
-import com.example.wordlebattle.server.auth.AuthService
+import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.auth.LoginRequestPayload
-import com.example.wordlebattle.server.challenge.ChallengeService
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.PostgresMatchHistoryRepository
-import com.example.wordlebattle.server.db.PostgresPlayerRepository
-import com.example.wordlebattle.server.leaderboard.LeaderboardService
-import com.example.wordlebattle.server.match.MatchSessionManager
+import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
+import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.network.ConnectionManager
-import com.example.wordlebattle.server.network.MessageRouter
 import com.example.wordlebattle.server.protocol.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,37 +29,18 @@ import java.util.UUID
 
 class PlayerBusyAndPresenceAuditTest {
 
-    private lateinit var playerRepository: PostgresPlayerRepository
-    private lateinit var matchHistoryRepository: PostgresMatchHistoryRepository
-    private lateinit var leaderboardService: LeaderboardService
-    private lateinit var authService: AuthService
-    private lateinit var connectionManager: ConnectionManager
-    private lateinit var matchSessionManager: MatchSessionManager
-    private lateinit var challengeService: ChallengeService
+    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var matchHistoryRepository: ExposedMatchHistoryRepository
+    private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
     private var testServer: TestTcpServer? = null
 
     class TestTcpServer(
-        authService: AuthService,
-        connectionManager: ConnectionManager,
-        challengeService: ChallengeService,
-        matchSessionManager: MatchSessionManager,
-        playerRepository: PostgresPlayerRepository,
-        matchHistoryRepository: PostgresMatchHistoryRepository,
-        leaderboardService: LeaderboardService
+        private val controller: ServerController
     ) {
         val serverSocket = ServerSocket(0)
         val port: Int = serverSocket.localPort
-        private val router = MessageRouter(
-            authService = authService,
-            connectionManager = connectionManager,
-            challengeService = challengeService,
-            matchSessionManager = matchSessionManager,
-            playerRepository = playerRepository,
-            matchHistoryRepository = matchHistoryRepository,
-            leaderboardService = leaderboardService
-        )
         private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         @Volatile
         private var isRunning = true
@@ -79,11 +55,11 @@ class PlayerBusyAndPresenceAuditTest {
                             try {
                                 while (true) {
                                     val line = connection.readLine() ?: break
-                                    router.handleMessage(connection, line)
+                                    controller.handleMessage(connection, line)
                                 }
                             } catch (_: Exception) {
                             } finally {
-                                connectionManager.handleDisconnect(connection)
+                                controller.handleDisconnect(connection)
                                 connection.close()
                             }
                         }
@@ -132,41 +108,30 @@ class PlayerBusyAndPresenceAuditTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:busy_fix_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = PostgresPlayerRepository()
-        matchHistoryRepository = PostgresMatchHistoryRepository()
-        leaderboardService = LeaderboardService(playerRepository, matchHistoryRepository)
-        authService = AuthService(playerRepository)
-        connectionManager = ConnectionManager()
-        matchSessionManager = MatchSessionManager(
-            connectionManager = connectionManager,
+        playerRepository = ExposedPlayerRepository()
+        matchHistoryRepository = ExposedMatchHistoryRepository()
+        controller = ServerController(
             playerRepository = playerRepository,
             guessTimeoutSeconds = 2,
             matchHistoryRepository = matchHistoryRepository
         )
-        challengeService = ChallengeService(connectionManager, matchSessionManager)
     }
 
     @After
     fun tearDown() {
         testServer?.stop()
-        challengeService.shutdown()
-        matchSessionManager.shutdown()
+        controller.shutdown()
     }
 
     private fun startServer(customTimeoutSec: Int = 2): TestTcpServer {
-        if (customTimeoutSec != matchSessionManager.guessTimeoutSeconds) {
-            matchSessionManager = MatchSessionManager(
-                connectionManager = connectionManager,
-                playerRepository = playerRepository,
+        if (customTimeoutSec != controller.guessTimeoutSeconds) {
+            controller = ServerController(
+            playerRepository = playerRepository,
                 guessTimeoutSeconds = customTimeoutSec,
                 matchHistoryRepository = matchHistoryRepository
             )
-            challengeService.matchSessionManager = matchSessionManager
         }
-        val server = TestTcpServer(
-            authService, connectionManager, challengeService, matchSessionManager,
-            playerRepository, matchHistoryRepository, leaderboardService
-        )
+        val server = TestTcpServer(controller)
         testServer = server
         return server
     }
@@ -241,7 +206,7 @@ class PlayerBusyAndPresenceAuditTest {
         respondInvite(clientB, alice.id, accept = true)
         assertNotNull(readMessageUntil(clientA, "GAME_START"))
         assertNotNull(readMessageUntil(clientB, "GAME_START"))
-        assertEquals(1, matchSessionManager.getActiveMatchesCount())
+        assertEquals(1, controller.getActiveMatchesCount())
 
         // Charlie has a pending invite to Alice (sent while Alice might have been accepting, or let's have Charlie invite Bob)
         // Now Alice disconnects
@@ -252,14 +217,14 @@ class PlayerBusyAndPresenceAuditTest {
         assertNotNull("Bob must receive MATCH_END on Alice disconnect", endMsg)
         val endPayload = json.decodeFromString<MatchEndPayload>(endMsg!!.payload)
         assertEquals("opponent_disconnected", endPayload.reason)
-        assertEquals(0, matchSessionManager.getActiveMatchesCount())
+        assertEquals(0, controller.getActiveMatchesCount())
 
         // And Bob remains busy while on result screen
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
         // Once Bob leaves result screen, Bob becomes idle
         setPlayerStatus(clientB, "idle")
         Thread.sleep(100)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientB.close()
         clientC.close()
@@ -287,7 +252,7 @@ class PlayerBusyAndPresenceAuditTest {
         assertNotNull(readMessageUntil(clientA, "GAME_START"))
         assertNotNull(readMessageUntil(clientB, "GAME_START"))
 
-        val matchId = matchSessionManager.getMatchForPlayer(alice.id)?.matchId
+        val matchId = controller.getMatchForPlayer(alice.id)?.matchId
         assertNotNull(matchId)
 
         // Alice disconnects
@@ -319,7 +284,7 @@ class PlayerBusyAndPresenceAuditTest {
 
         val clientA1 = TestTcpClient(server.port)
         login(clientA1, "alice_fix3", "pass123")
-        assertEquals(1, connectionManager.getActiveSessionsCount())
+        assertEquals(1, controller.getActiveSessionsCount())
 
         // Reconnect: clientA2 logs in with same username
         val clientA2 = TestTcpClient(server.port)
@@ -329,14 +294,14 @@ class PlayerBusyAndPresenceAuditTest {
         assertNull("clientA1 should be closed", clientA1.readLineWithTimeout(500))
 
         // Active session count is still 1 and session points to clientA2
-        assertEquals(1, connectionManager.getActiveSessionsCount())
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
+        assertEquals(1, controller.getActiveSessionsCount())
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
 
         clientA1.close()
         // Ensure that clientA1 socket close does NOT remove clientA2
         Thread.sleep(100)
-        assertEquals(1, connectionManager.getActiveSessionsCount())
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
+        assertEquals(1, controller.getActiveSessionsCount())
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
 
         clientA2.close()
     }
@@ -363,11 +328,11 @@ class PlayerBusyAndPresenceAuditTest {
         assertNotNull(readMessageUntil(clientA, "GAME_START"))
         assertNotNull(readMessageUntil(clientB, "GAME_START"))
 
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Forfeit or finish match via LEAVE_MATCH from Alice
-        val matchId = matchSessionManager.getMatchForPlayer(alice.id)!!.matchId
+        val matchId = controller.getMatchForPlayer(alice.id)!!.matchId
         val leavePayload = LeaveMatchPayload(matchId)
         val leaveMsg = Message(type = "LEAVE_MATCH", payload = json.encodeToString(leavePayload))
         clientA.send(json.encodeToString(leaveMsg))
@@ -375,15 +340,15 @@ class PlayerBusyAndPresenceAuditTest {
         // Alice left the match -> Alice is idle
         val updateA = readMessageUntil(clientA, "ONLINE_PLAYERS_UPDATE")
         assertNotNull(updateA)
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
 
         // Bob hasn't left the result screen yet -> Bob remains busy
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Now Bob leaves the match result screen
         clientB.send(json.encodeToString(leaveMsg))
         Thread.sleep(100)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -409,7 +374,7 @@ class PlayerBusyAndPresenceAuditTest {
         sendInvite(clientA, bob.id)
         val receiveInvite = readMessageUntil(clientB, "RECEIVE_INVITE")
         assertNotNull("Bob must receive invite", receiveInvite)
-        assertEquals(1, challengeService.getPendingInvitesCount())
+        assertEquals(1, controller.getPendingInvitesCount())
 
         // Alice cancels invite before Bob answers
         cancelInvite(clientA, bob.id)
@@ -426,13 +391,13 @@ class PlayerBusyAndPresenceAuditTest {
         val cancelPayloadB = json.decodeFromString<CancelInvitePayload>(cancelMsgB!!.payload)
         assertEquals(alice.id, cancelPayloadB.fromId)
 
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         // Now if Bob attempts to accept the old cancelled invite, it must be ignored
         respondInvite(clientB, alice.id, accept = true)
         val noGameStart = readMessageUntil(clientB, "GAME_START", maxAttempts = 2, timeoutMs = 300)
         assertNull("Cancelled invite must not start a match", noGameStart)
-        assertEquals(0, matchSessionManager.getActiveMatchesCount())
+        assertEquals(0, controller.getActiveMatchesCount())
 
         clientA.close()
         clientB.close()
@@ -463,7 +428,7 @@ class PlayerBusyAndPresenceAuditTest {
         sendInvite(clientC, bob.id)
         readMessageUntil(clientB, "RECEIVE_INVITE")
         readMessageUntil(clientB, "RECEIVE_INVITE")
-        assertEquals(2, challengeService.getPendingInvitesCount())
+        assertEquals(2, controller.getPendingInvitesCount())
 
         // Bob accepts Alice
         respondInvite(clientB, alice.id, accept = true)
@@ -475,8 +440,8 @@ class PlayerBusyAndPresenceAuditTest {
         assertEquals("target_busy", charliePayload.reason)
 
         assertNotNull(readMessageUntil(clientA, "GAME_START"))
-        assertEquals(1, matchSessionManager.getActiveMatchesCount())
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(1, controller.getActiveMatchesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         clientA.close()
         clientB.close()
@@ -555,14 +520,14 @@ class PlayerBusyAndPresenceAuditTest {
         readMessageUntil(clientA, "GAME_START")
         readMessageUntil(clientB, "GAME_START")
 
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
 
         // Alice tries to send SET_PLAYER_STATUS("idle") while active PvP match is in progress
         setPlayerStatus(clientA, "idle")
         Thread.sleep(100)
 
         // Must still be "busy" because server is authoritative for PvP
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -599,7 +564,7 @@ class PlayerBusyAndPresenceAuditTest {
         assertFalse("Invite must be rejected", res1.accepted)
         assertEquals("target_busy", res1.reason)
         assertTrue("Rejection must be immediate (within 1000ms, not 15s timeout)", elapsed < 1000)
-        assertEquals("Server must have 0 pending invites", 0, challengeService.getPendingInvitesCount())
+        assertEquals("Server must have 0 pending invites", 0, controller.getPendingInvitesCount())
 
         // Case 2: Bob switches to idle, then Practice (busy)
         setPlayerStatus(clientB, "idle")
@@ -613,7 +578,7 @@ class PlayerBusyAndPresenceAuditTest {
         val res2 = json.decodeFromString<InviteResultPayload>(inviteResult2!!.payload)
         assertFalse(res2.accepted)
         assertEquals("target_busy", res2.reason)
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         clientA.close()
         clientB.close()
@@ -639,7 +604,7 @@ class PlayerBusyAndPresenceAuditTest {
         sendInvite(clientA, bob.id)
         val receiveInvite = readMessageUntil(clientB, "RECEIVE_INVITE")
         assertNotNull(receiveInvite)
-        assertEquals(1, challengeService.getPendingInvitesCount())
+        assertEquals(1, controller.getPendingInvitesCount())
 
         // While invite is pending, Bob starts a PvE/Practice match (reports busy)
         setPlayerStatus(clientB, "busy")
@@ -650,7 +615,7 @@ class PlayerBusyAndPresenceAuditTest {
         val resPayload = json.decodeFromString<InviteResultPayload>(aliceResult!!.payload)
         assertFalse(resPayload.accepted)
         assertEquals("target_busy", resPayload.reason)
-        assertEquals("Pending invites count must be 0", 0, challengeService.getPendingInvitesCount())
+        assertEquals("Pending invites count must be 0", 0, controller.getPendingInvitesCount())
 
         clientA.close()
         clientB.close()
@@ -685,7 +650,7 @@ class PlayerBusyAndPresenceAuditTest {
         readMessageUntil(clientB, "GAME_START")
 
         // Alice forfeits/leaves
-        val matchId = matchSessionManager.getMatchForPlayer(alice.id)!!.matchId
+        val matchId = controller.getMatchForPlayer(alice.id)!!.matchId
         val leavePayload = LeaveMatchPayload(matchId)
         clientA.send(json.encodeToString(Message(type = "LEAVE_MATCH", payload = json.encodeToString(leavePayload))))
 
@@ -693,7 +658,7 @@ class PlayerBusyAndPresenceAuditTest {
         assertNotNull(readMessageUntil(clientB, "MATCH_END"))
 
         // Bob is STILL on the result screen (has not sent LEAVE_MATCH or SET_PLAYER_STATUS("idle"))
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Charlie tries to invite Bob while Bob is viewing results
         sendInvite(clientC, bob.id)
@@ -706,7 +671,7 @@ class PlayerBusyAndPresenceAuditTest {
         // Once Bob leaves result screen and goes back to lobby
         clientB.send(json.encodeToString(Message(type = "LEAVE_MATCH", payload = json.encodeToString(leavePayload))))
         Thread.sleep(50)
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         // Charlie invites Bob again -> succeeds
         sendInvite(clientC, bob.id)
@@ -742,11 +707,11 @@ class PlayerBusyAndPresenceAuditTest {
         val matchId1 = json.decodeFromString<GameStartPayload>(startA.payload).matchId
         readMessageUntil(clientB, "GAME_START")
 
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Alice guesses word and wins
-        val matchSession = matchSessionManager.getMatchForPlayer(alice.id)!!
+        val matchSession = controller.getMatchForPlayer(alice.id)!!
         val secret = matchSession.secretWord
         val guessPayload = SubmitGuessPayload(matchId = matchId1, guess = secret)
         clientA.send(json.encodeToString(Message(type = "SUBMIT_GUESS", payload = json.encodeToString(guessPayload))))
@@ -755,8 +720,8 @@ class PlayerBusyAndPresenceAuditTest {
         readMessageUntil(clientB, "MATCH_END")
 
         // Both players are on Result screen -> both must still be busy!
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Alice requests rematch
         val rematchReq = RematchRequestPayload(matchId = matchId1)
@@ -778,11 +743,11 @@ class PlayerBusyAndPresenceAuditTest {
 
         val matchId2 = json.decodeFromString<GameStartPayload>(startRematchA!!.payload).matchId
         assertNotEquals(matchId1, matchId2)
-        assertEquals(1, matchSessionManager.getActiveMatchesCount())
+        assertEquals(1, controller.getActiveMatchesCount())
 
         // Both still busy
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Now Alice leaves/forfeits match 2
         val leavePayload2 = LeaveMatchPayload(matchId2)
@@ -793,15 +758,15 @@ class PlayerBusyAndPresenceAuditTest {
         assertNotNull(end2B)
 
         // Alice left -> Alice is idle
-        assertEquals("idle", connectionManager.getPlayerSession(alice.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(alice.id)?.status)
         // Bob is on result screen -> Bob is still busy
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         // Bob leaves result screen
         clientB.send(json.encodeToString(Message(type = "LEAVE_MATCH", payload = json.encodeToString(leavePayload2))))
         Thread.sleep(100)
 
-        assertEquals("idle", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("idle", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -842,12 +807,12 @@ class PlayerBusyAndPresenceAuditTest {
         assertNotNull(startA)
         assertNotNull(startB)
 
-        assertEquals(1, matchSessionManager.getActiveMatchesCount())
-        assertEquals(0, challengeService.getPendingInvitesCount())
+        assertEquals(1, controller.getActiveMatchesCount())
+        assertEquals(0, controller.getPendingInvitesCount())
 
         // Both are busy
-        assertEquals("busy", connectionManager.getPlayerSession(alice.id)?.status)
-        assertEquals("busy", connectionManager.getPlayerSession(bob.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(alice.id)?.status)
+        assertEquals("busy", controller.getPlayerSession(bob.id)?.status)
 
         clientA.close()
         clientB.close()
@@ -912,7 +877,7 @@ class PlayerBusyAndPresenceAuditTest {
         login(clientB, "bob_disc_reg", "pass123")
         clientA.readLineWithTimeout()
 
-        assertEquals(2, connectionManager.getActiveSessionsCount())
+        assertEquals(2, controller.getActiveSessionsCount())
 
         // Alice disconnects while at Menu/Lobby
         clientA.close()
@@ -921,8 +886,8 @@ class PlayerBusyAndPresenceAuditTest {
         val update = readMessageUntil(clientB, "ONLINE_PLAYERS_UPDATE")
         assertNotNull(update)
 
-        assertNull("Alice session must be removed", connectionManager.getPlayerSession(alice.id))
-        assertEquals(1, connectionManager.getActiveSessionsCount())
+        assertNull("Alice session must be removed", controller.getPlayerSession(alice.id))
+        assertEquals(1, controller.getActiveSessionsCount())
 
         clientB.close()
     }

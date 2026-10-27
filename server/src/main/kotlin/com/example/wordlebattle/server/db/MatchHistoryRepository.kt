@@ -1,5 +1,6 @@
 package com.example.wordlebattle.server.db
 
+import com.example.wordlebattle.server.model.ServerMatchRecord
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
@@ -7,24 +8,15 @@ import org.jetbrains.exposed.sql.or
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 
-data class ServerMatchRecord(
-    val id: String,
-    val matchId: String,
-    val playerId: String,
-    val opponentId: String,
-    val opponentUsername: String,
-    val opponentTotalScore: Double,
-    val result: String,
-    val score: Double,
-    val myGuesses: Int,
-    val opponentGuesses: Int,
-    val myTime: Double,
-    val opponentTime: Double,
-    val mode: String,
-    val secretWord: String = "",
-    val createdAt: Long,
-    val date: String
-)
+// Points a result is worth: win 1.0, draw 0.5, loss 0.0
+fun scoreForResult(result: String): Double = when (result.lowercase().trim()) {
+    "win" -> 1.0
+    "draw" -> 0.5
+    else -> 0.0
+}
+
+private fun formatDate(createdAt: Long): String =
+    java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(createdAt))
 
 interface MatchHistoryRepository {
     fun recordMatch(record: ServerMatchRecord): Boolean
@@ -68,7 +60,7 @@ interface MatchHistoryRepository {
     fun getAllCompetitiveRecords(): List<ServerMatchRecord>
 }
 
-class PostgresMatchHistoryRepository : MatchHistoryRepository {
+class ExposedMatchHistoryRepository : MatchHistoryRepository {
     override fun recordMatch(record: ServerMatchRecord): Boolean = transaction {
         val exists = MatchHistoryTable.selectAll()
             .where { 
@@ -87,7 +79,6 @@ class PostgresMatchHistoryRepository : MatchHistoryRepository {
             it[opponentUsername] = record.opponentUsername
             it[opponentTotalScore] = record.opponentTotalScore
             it[result] = record.result
-            it[score] = record.score
             it[myGuesses] = record.myGuesses
             it[opponentGuesses] = record.opponentGuesses
             it[myTime] = record.myTime
@@ -95,7 +86,6 @@ class PostgresMatchHistoryRepository : MatchHistoryRepository {
             it[mode] = record.mode
             it[secretWord] = record.secretWord
             it[createdAt] = record.createdAt
-            it[date] = record.date
         }
         true
     }
@@ -108,14 +98,9 @@ class PostgresMatchHistoryRepository : MatchHistoryRepository {
             MatchHistoryTable.selectAll()
                 .where { MatchHistoryTable.playerId eq playerId }
         }
-        val results = query.orderBy(MatchHistoryTable.createdAt, SortOrder.DESC)
+        query.orderBy(MatchHistoryTable.createdAt, SortOrder.DESC)
             .map { mapRow(it) }
             .distinctBy { if (it.matchId.isNotBlank()) it.matchId else it.id }
-        println("[DB MatchHistoryRepo] getHistoryForPlayer($playerId, $username) returned ${results.size} records")
-        results.forEachIndexed { i, r ->
-            println("[DB MatchHistoryRepo]   DB[$i]: matchId=${r.matchId}, opp=${r.opponentUsername}, res=${r.result}, score=${r.score}, date=${r.date}, mode=${r.mode}")
-        }
-        results
     }
 
     override fun getAllCompetitiveRecords(): List<ServerMatchRecord> = transaction {
@@ -134,7 +119,7 @@ class PostgresMatchHistoryRepository : MatchHistoryRepository {
             opponentUsername = it[MatchHistoryTable.opponentUsername],
             opponentTotalScore = it[MatchHistoryTable.opponentTotalScore],
             result = it[MatchHistoryTable.result],
-            score = it[MatchHistoryTable.score],
+            score = scoreForResult(it[MatchHistoryTable.result]),
             myGuesses = it[MatchHistoryTable.myGuesses],
             opponentGuesses = it[MatchHistoryTable.opponentGuesses],
             myTime = it[MatchHistoryTable.myTime],
@@ -142,7 +127,7 @@ class PostgresMatchHistoryRepository : MatchHistoryRepository {
             mode = it[MatchHistoryTable.mode],
             secretWord = it[MatchHistoryTable.secretWord],
             createdAt = it[MatchHistoryTable.createdAt],
-            date = it[MatchHistoryTable.date]
+            date = formatDate(it[MatchHistoryTable.createdAt])
         )
     }
 }

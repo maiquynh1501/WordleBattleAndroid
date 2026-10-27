@@ -63,12 +63,6 @@ enum class SkillLevel {
         HARD -> "Khó"
     }
 
-    fun getLeaderboardLabel(): String = when (this) {
-        EASY -> "Mới chơi"
-        MEDIUM -> "Trung bình"
-        HARD -> "Cao thủ"
-    }
-
     companion object {
         fun fromString(value: String): SkillLevel = when (value.lowercase()) {
             "easy" -> EASY
