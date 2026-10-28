@@ -26,10 +26,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Use the server address saved from the login screen (before any auto-login connects)
-        com.example.wordlebattle.data.local.SessionManager(this).getServerHost()?.let {
-            com.example.wordlebattle.data.network.NetworkConfig.serverHost = it
-        }
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
