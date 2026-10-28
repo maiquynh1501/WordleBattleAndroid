@@ -10,13 +10,14 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
   - [Lớp dữ liệu phụ trợ (không phải lớp thực thể)](#lớp-dữ-liệu-phụ-trợ-không-phải-lớp-thực-thể)
   - [Enum: kiểu có giá trị cố định](#enum-kiểu-có-giá-trị-cố-định)
   - [Lớp giao diện (View): màn hình người dùng thấy](#lớp-giao-diện-view-màn-hình-người-dùng-thấy)
+  - [Lớp XML layout: file giao diện nối với lớp View](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view)
   - [Lớp điều khiển (Control): xử lý logic](#lớp-điều-khiển-control-xử-lý-logic)
   - [Lớp truy cập dữ liệu (DAO)](#lớp-truy-cập-dữ-liệu-dao)
 - [S. ĐẶC TẢ CÁC CHỨC NĂNG (theo giáo trình mục 3.1.2 và mẫu kịch bản mục 3.2.1)](#s-đặc-tả-các-chức-năng-theo-giáo-trình-mục-312-và-mẫu-kịch-bản-mục-321)
-  - [S1. Mô tả hệ thống (5 bước của mục 3.1.2)](#s1-mô-tả-hệ-thống-5-bước-của-mục-312)
+  - [S1. Mô tả hệ thống bằng ngôn ngữ tự nhiên (5 bước của mục 3.1.2)](#s1-mô-tả-hệ-thống-bằng-ngôn-ngữ-tự-nhiên-5-bước-của-mục-312)
   - [S2. Kịch bản UC-03 – Chơi trận PvP thời gian thực](#s2-kịch-bản-uc-03--chơi-trận-pvp-thời-gian-thực)
   - [S3. Kịch bản UC-04 – Chơi trận PvE với bot](#s3-kịch-bản-uc-04--chơi-trận-pve-với-bot)
-  - [S4. Kịch bản UC-06 – Tra cứu bảng xếp hạng và lịch sử](#s4-kịch-bản-uc-06--tra-cứu-bảng-xếp-hạng-và-lịch-sử)
+  - [S4. Kịch bản UC-06 – Xem bảng xếp hạng](#s4-kịch-bản-uc-06--xem-bảng-xếp-hạng)
 - [A. THIẾT KẾ LỚP THỰC THỂ (vẽ chung 1 lần – lấy nguyên từ code)](#a-thiết-kế-lớp-thực-thể-vẽ-chung-1-lần--lấy-nguyên-từ-code)
   - [A1. Bước 1–4 (phần chữ ghi trong báo cáo, đúng với code)](#a1-bước-14-phần-chữ-ghi-trong-báo-cáo-đúng-với-code)
   - [A2. Các lớp thực thể phía server (server/model, mỗi lớp một file), đúng thuộc tính trong code](#a2-các-lớp-thực-thể-phía-server-servermodel-mỗi-lớp-một-file-đúng-thuộc-tính-trong-code)
@@ -38,18 +39,17 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
   - [D1. Giao diện](#d1-giao-diện)
   - [D2. Biểu đồ lớp thiết kế](#d2-biểu-đồ-lớp-thiết-kế)
   - [D3. Biểu đồ tuần tự – Chọn độ khó, chơi với bot và lưu kết quả](#d3-biểu-đồ-tuần-tự--chọn-độ-khó-chơi-với-bot-và-lưu-kết-quả)
-- [E. UC-06 – TRA CỨU BẢNG XẾP HẠNG & LỊCH SỬ](#e-uc-06--tra-cứu-bảng-xếp-hạng--lịch-sử)
+- [E. UC-06 – XEM BẢNG XẾP HẠNG](#e-uc-06--xem-bảng-xếp-hạng)
   - [E0. Cách làm theo giáo trình (vì sao có lớp này, vì sao không có lớp kia)](#e0-cách-làm-theo-giáo-trình-vì-sao-có-lớp-này-vì-sao-không-có-lớp-kia)
   - [E1. Giao diện](#e1-giao-diện)
   - [E2. Biểu đồ lớp thiết kế](#e2-biểu-đồ-lớp-thiết-kế)
-  - [E3. Tuần tự (a) – Xem bảng xếp hạng](#e3-tuần-tự-a--xem-bảng-xếp-hạng)
-  - [E3. Tuần tự (b) – Xem lịch sử đấu PvP](#e3-tuần-tự-b--xem-lịch-sử-đấu-pvp)
-  - [E3. Tuần tự (c) – Xem lịch sử đấu PvE](#e3-tuần-tự-c--xem-lịch-sử-đấu-pve)
+  - [E3. Biểu đồ tuần tự – Xem bảng xếp hạng](#e3-biểu-đồ-tuần-tự--xem-bảng-xếp-hạng)
 - [F. RÀ SOÁT THIẾT KẾ THEO CHECKLIST GIÁO TRÌNH (Bảng 6.4, mục 1–13)](#f-rà-soát-thiết-kế-theo-checklist-giáo-trình-bảng-64-mục-113)
 - [G. CÂU HỎI CẦN HỎI THẦY / CÔ (chưa chắc giáo trình có yêu cầu hay không)](#g-câu-hỏi-cần-hỏi-thầy--cô-chưa-chắc-giáo-trình-có-yêu-cầu-hay-không)
   - [G1. Về client – server](#g1-về-client--server)
   - [G2. Về cách vẽ](#g2-về-cách-vẽ)
 - [Mẫu câu kịch bản v.3 (mỗi câu ứng với 1 mũi tên)](#mẫu-câu-kịch-bản-v3-mỗi-câu-ứng-với-1-mũi-tên)
+- [H. VIỆC CẦN LÀM Ở MÁY NHÀ (dán nguyên mục này cho Claude)](#h-việc-cần-làm-ở-máy-nhà-dán-nguyên-mục-này-cho-claude)
 
 > Thứ tự khi chép sang báo cáo theo yêu cầu của thầy: **S (đặc tả) → B (CSDL) → A (lớp thực thể)** → rồi từng chức năng **C (UC-03) → D (UC-04) → E (UC-06)**. Mục 0, "Giải thích các lớp", F và "Mẫu câu" là phần hướng dẫn và tham khảo.
 
@@ -65,9 +65,9 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
 | Lớp thực thể (H4.1) | Chỉ vẽ thuộc tính, **không vẽ phương thức**. Thuộc tính đối tượng thể hiện quan hệ chứa; phía "nhiều" dùng kiểu danh sách (giáo trình viết `X[]`, Kotlin viết `List<X>`; tài liệu này giữ `List<X>` cho đúng code; `MutableList` / `MutableSet` trong code ghi gọn là `List` / `Set`). Phần tử có thể đứng riêng → aggregation (thoi rỗng). Phần tử bị sở hữu → composition (thoi đặc). |
 | CSDL (H4.2) | Vẽ ER diagram. Khóa chính là `id`. Khóa ngoại trỏ tới bảng cha. Quan hệ 1–n vẽ crow's foot. |
 | Giao diện (H4.3) | Mỗi màn là một khung wireframe: tiêu đề, nhãn, bảng, nút. Các màn nối với nhau bằng mũi tên. |
-| Lớp thiết kế (H4.4, H4.8) | Lớp **View** chỉ có thuộc tính: điều khiển giao diện kiểu `link`, `submit`, `Table`, `Select`, cộng với dữ liệu mà màn đang giữ. Lớp **Control/DAO** vẽ đủ phương thức, có tham số và kiểu trả về. |
+| Lớp thiết kế (H4.4, H4.8) | Lớp **View** chỉ có thuộc tính: điều khiển giao diện kiểu `link`, `submit`, `Table`, `Select`, cộng với dữ liệu mà màn đang giữ. Lớp **Control/DAO** vẽ đủ phương thức, có tham số và kiểu trả về. Mỗi lớp View nối Association với lớp **XML layout** của nó (chỉ có thuộc tính `id : Kiểu widget`), xem mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view). |
 | Tuần tự (H4.10, H4.12) | Thứ tự lifeline: Actor → View → Control/DAO → Entity. Nhãn thông điệp chỉ dùng `click …`, `gọi`, `trả về` (nét đứt), `hiển thị`. Một lớp **tự gọi đúng tên hàm** của nó (mũi tên quay về chính nó). Entity tự gọi constructor `X()`. |
-| Số biểu đồ tuần tự | Mỗi **chức năng** một biểu đồ: UC-03 một hình, UC-04 một hình; UC-06 có 2 chức năng nên 2 nhóm hình: (a) xem bảng xếp hạng; xem lịch sử đấu, ở 2 màn khác nhau nên gồm (b) xem lịch sử đấu PvP và (c) xem lịch sử đấu PvE. Giáo trình cho phép "lược bỏ cho gọn" các bước đóng gói thuộc tính con của thực thể (mục 4.3.2); ghi một câu như vậy dưới mỗi biểu đồ. |
+| Số biểu đồ tuần tự | Mỗi **chức năng** một biểu đồ: UC-03 một hình, UC-04 một hình; UC-06 (xem bảng xếp hạng) một hình. Giáo trình cho phép "lược bỏ cho gọn" các bước đóng gói thuộc tính con của thực thể (mục 4.3.2); ghi một câu như vậy dưới mỗi biểu đồ. |
 
 > **Lưu ý về mạng.** Client và server nói chuyện qua TCP socket. Trên biểu đồ, mũi tên `ClientController → ServerController` nghĩa là gửi một gói tin, ví dụ `SEND_INVITE`; mũi tên từ server về client nghĩa là server gửi gói tin trả lời. Bạn có thể ghi tên gói tin trong ngoặc sau chữ "gọi" / "trả về" cho dễ hiểu.
 
@@ -127,6 +127,218 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
 | **LeaderboardFragment** | Màn bảng xếp hạng: số người chơi, ghi chú cách xếp hạng, bảng xếp hạng, nút Quay lại |
 | **LeaderboardAdapter** | Đổ từng dòng `LeaderboardEntry` vào danh sách của màn BXH |
 
+### Lớp XML layout: file giao diện nối với lớp View
+
+Theo slide "Quan hệ giữa các lớp" của giáo trình: mỗi lớp View có một lớp XML (file layout trong `app/src/main/res/layout/`) nối với nó bằng đường **Association** (nét liền, không mũi tên). Lớp XML chỉ có thuộc tính, ghi đúng `id : Kiểu widget` như trong file layout (giữ nguyên snake_case của id). Không có phương thức.
+
+| Lớp View | Lớp XML | Vẽ ở |
+|---|---|---|
+| MainActivity | `activity_main.xml` | C2, D2 |
+| MenuFragment | `fragment_menu.xml` | C2, D2, E2 |
+| PvPLobbyFragment | `fragment_pvp_lobby.xml` (mỗi dòng người chơi là `item_online_player.xml`) | C2 |
+| ChallengeConfirmDialog | `dialog_challenge_confirm.xml` | C2 |
+| IncomingInviteDialog | `dialog_incoming_invite.xml` | C2 |
+| PvELobbyFragment | `fragment_pve_lobby.xml` | D2 |
+| GameFragment | `fragment_game.xml` (mỗi ô chữ của `BoardView` là `item_tile.xml`) | C2, D2 |
+| ResultBottomSheetFragment | `bottom_sheet_result.xml` | C2, D2 |
+| ExitBottomSheetFragment | `bottom_sheet_exit.xml` | C2, D2 |
+| LeaderboardFragment | `fragment_leaderboard.xml` | E2 |
+| LeaderboardAdapter | `item_leaderboard_entry.xml` | E2 |
+| LoginFragment | `fragment_login.xml` | (đăng nhập, không thuộc UC-03/04/06) |
+| SingleLobbyFragment | `fragment_single_lobby.xml` | (luyện tập, không thuộc UC-03/04/06) |
+
+**activity_main.xml** ← MainActivity
+```
+-main : FrameLayout
+-nav_host_fragment : FragmentContainerView
+-layout_launching_overlay : FrameLayout
+```
+
+**fragment_login.xml** ← LoginFragment
+```
+-btn_tab_login : TextView
+-btn_tab_register : TextView
+-et_username : EditText
+-et_password : EditText
+-et_server_host : EditText
+-tv_error : TextView
+-btn_submit : Button
+```
+
+**fragment_menu.xml** ← MenuFragment
+```
+-ll_brand : LinearLayout
+-tv_welcome : TextView
+-btn_leaderboard : TextView
+-btn_logout : TextView
+-tv_total_score : TextView
+-tv_total_games : TextView
+-tv_total_wins : TextView
+-card_practice : MaterialCardView
+-tv_practice_subtitle : TextView
+-card_pve : MaterialCardView
+-tv_pve_subtitle : TextView
+-card_pvp : MaterialCardView
+-tv_pvp_subtitle : TextView
+```
+
+**fragment_pvp_lobby.xml** ← PvPLobbyFragment
+```
+-btn_back : ImageButton
+-tv_online_count : TextView
+-btn_leaderboard : TextView
+-btn_logout : TextView
+-layout_waiting_banner : LinearLayout
+-tv_waiting_opponent : TextView
+-btn_cancel_invite : TextView
+-layout_stats : LinearLayout
+-tv_stat_games : TextView
+-tv_stat_wins : TextView
+-tv_stat_score : TextView
+-layout_online_list : LinearLayout
+-tv_history_header : TextView
+-layout_history_list : LinearLayout
+-toast_container : FrameLayout
+-tv_custom_toast : TextView
+```
+
+**item_online_player.xml** ← PvPLobbyFragment (mỗi dòng trong `layout_online_list`)
+```
+-card_player : LinearLayout
+-view_status_dot : View
+-tv_player_avatar : TextView
+-tv_player_username : TextView
+-tv_player_subtitle : TextView
+-btn_action : TextView
+```
+
+**dialog_challenge_confirm.xml** ← ChallengeConfirmDialog
+```
+-tv_confirm_avatar : TextView
+-tv_confirm_title : TextView
+-tv_confirm_subtitle : TextView
+-btn_confirm_cancel : TextView
+-btn_confirm_send : TextView
+```
+
+**dialog_incoming_invite.xml** ← IncomingInviteDialog
+```
+-tv_invite_tag : TextView
+-tv_invite_avatar : TextView
+-tv_invite_title : TextView
+-tv_invite_subtitle : TextView
+-btn_invite_reject : TextView
+-btn_invite_accept : TextView
+```
+
+**fragment_pve_lobby.xml** ← PvELobbyFragment
+```
+-btn_back : ImageButton
+-btn_diff_easy : TextView
+-btn_diff_medium : TextView
+-btn_diff_hard : TextView
+-tv_diff_desc : TextView
+-btn_play : Button
+-layout_stats : LinearLayout
+-tv_stat_games : TextView
+-tv_stat_wins : TextView
+-tv_stat_best_time : TextView
+-tv_history_header : TextView
+-layout_history_list : LinearLayout
+```
+
+**fragment_single_lobby.xml** ← SingleLobbyFragment
+```
+-btn_back : ImageButton
+-btn_play : Button
+-layout_stats : LinearLayout
+-tv_stat_games : TextView
+-tv_stat_wins : TextView
+-tv_stat_best_time : TextView
+-card_avg_guesses : MaterialCardView
+-tv_avg_guesses_val : TextView
+-tv_history_header : TextView
+-layout_history_list : LinearLayout
+```
+
+**fragment_game.xml** ← GameFragment
+```
+-ll_mode_info : LinearLayout
+-header_avatar_box : FrameLayout
+-tv_header_avatar_letter : TextView
+-tv_game_mode : TextView
+-tv_opponent_name : TextView
+-tv_timer : TextView
+-btn_exit : ImageButton
+-layout_opp_container : LinearLayout
+-tv_opp_name_label : TextView
+-tv_opp_status_badge : TextView
+-board_opponent : BoardView
+-divider_boards : View
+-layout_player_container : LinearLayout
+-tv_player_label : TextView
+-board_player : BoardView
+-tv_player_done_status : TextView
+-layout_waiting_opponent : LinearLayout
+-keyboard_view : KeyboardView
+-tv_toast_msg : TextView
+```
+
+**item_tile.xml** ← BoardView (mỗi ô chữ của bảng 6×5)
+```
+-tv_tile : TextView
+```
+
+**bottom_sheet_result.xml** ← ResultBottomSheetFragment
+```
+-tv_result_emoji : TextView
+-tv_result_title : TextView
+-tv_secret_word : TextView
+-tv_res_score : TextView
+-tv_res_guesses : TextView
+-tv_res_time : TextView
+-layout_rematch_waiting : LinearLayout
+-tv_rematch_waiting : TextView
+-btn_cancel_rematch : Button
+-layout_rematch_declined : LinearLayout
+-tv_rematch_decline_msg : TextView
+-btn_rematch : Button
+-btn_back_menu : Button
+```
+
+**bottom_sheet_exit.xml** ← ExitBottomSheetFragment
+```
+-tv_exit_subtitle : TextView
+-btn_continue_game : Button
+-btn_confirm_forfeit : Button
+```
+
+**fragment_leaderboard.xml** ← LeaderboardFragment
+```
+-btn_back : ImageButton
+-tv_total_players : TextView
+-rv_leaderboard : RecyclerView
+```
+
+**item_leaderboard_entry.xml** ← LeaderboardAdapter (mỗi dòng BXH)
+```
+-item_container : LinearLayout
+-tv_rank : TextView
+-avatar_box : FrameLayout
+-tv_avatar_letter : TextView
+-tv_username : TextView
+-tv_user_sub : TextView
+-tv_score : TextView
+-tv_avg_opp : TextView
+-tv_avg_guesses : TextView
+-tv_avg_time : TextView
+```
+
+*Ghi chú khi vẽ:*
+- *Có thể bỏ các khung chỉ dùng để xếp bố cục (`ll_brand`, `ll_mode_info`, `header_avatar_box`, `divider_boards`, `avatar_box`, `item_container`, `card_player`) cho gọn, như slide chỉ ghi widget. Giữ các khung có ẩn / hiện theo logic: `layout_waiting_banner`, `layout_online_list`, `layout_history_list`, `layout_stats`, `layout_waiting_opponent`, `layout_rematch_waiting`, `layout_rematch_declined`, `layout_launching_overlay`.*
+- *Các file `item_*.xml` không bắt buộc vẽ; nếu vẽ thì nối với lớp nạp nó (cột "Lớp View" ở bảng trên).*
+- *Trong code, Fragment đọc các widget qua ViewBinding (`binding : FragmentXxxBinding`); thuộc tính của lớp View ở C2, D2, E2 vẫn ghi theo id dạng camelCase như quy ước ở đầu tài liệu.*
+
 ### Lớp điều khiển (Control): xử lý logic
 
 | Lớp | Phía | Làm gì |
@@ -159,38 +371,71 @@ Hai lớp tiện ích mạng không phải Control và không vẽ trên biểu 
 
 > Thứ tự trong báo cáo theo yêu cầu của thầy: **Đặc tả (mục S) → CSDL (mục B) → Lớp thực thể (mục A)** → rồi từng chức năng C, D, E. Mọi con số, thông báo và ngoại lệ dưới đây lấy đúng từ code.
 
-### S1. Mô tả hệ thống (5 bước của mục 3.1.2)
+### S1. Mô tả hệ thống bằng ngôn ngữ tự nhiên (5 bước của mục 3.1.2)
 
-**Bước 1 – Mục đích.** Wordle Battle là ứng dụng Android cho phép người chơi đoán từ tiếng Anh 5 chữ cái trong 6 lượt, đấu với người khác qua mạng (PvP) hoặc với bot (PvE), và xem bảng xếp hạng cùng lịch sử đấu. Một server Kotlin quản lý người chơi online, trận PvP, điểm và lịch sử.
+> Bước 1, 2, 4, 5 mô tả **cả hệ thống**. Bước 3 mô tả chi tiết **3 chức năng cá nhân** (UC-03, UC-04, UC-06); các chức năng còn lại chỉ tóm tắt một dòng (giống giáo trình: "chỉ có ba chức năng được mô tả chi tiết"). Phần này viết theo nghiệp vụ, không nhắc tới cách cài đặt.
 
-**Bước 2 – Phạm vi (người dùng và chức năng của các UC cá nhân).**
-- Người chơi (đã đăng nhập):
-  - UC-03: thách đấu một người chơi online và chơi trận PvP thời gian thực.
-  - UC-04: chọn độ khó và chơi một ván với bot.
-  - UC-06: xem bảng xếp hạng và xem lịch sử đấu (PvP và PvE).
-- Đối thủ: người chơi khác đang online, nhận và trả lời lời mời (tham gia gián tiếp vào UC-03).
+**Bước 1: Mục đích của hệ thống.** Wordle Battle là hệ thống trò chơi đoán chữ trên điện thoại Android, gồm một server và nhiều client. Người chơi đoán một từ tiếng Anh bí mật có 5 chữ cái trong tối đa 6 lượt; sau mỗi lượt, mỗi ô chữ được tô màu để gợi ý: xanh (chữ đúng, đúng vị trí), vàng (chữ có trong từ nhưng sai vị trí), xám (chữ không có trong từ). Người chơi có thể luyện tập một mình, đấu với máy (bot) hoặc thách đấu người chơi khác đang online. Server lưu toàn bộ thông tin người chơi, kết quả các trận đấu, làm trọng tài trong trận đối kháng và tính bảng xếp hạng.
 
-**Bước 3 – Nghiệp vụ từng chức năng.**
-- **UC-03 – Chơi trận PvP thời gian thực:** Người chơi vào sảnh đối kháng → hệ thống hiện danh sách người chơi online (tên, điểm, trạng thái rảnh/bận) → người chơi bấm MỜI một người rảnh và xác nhận → đối thủ nhận hộp thoại lời mời (15 giây) → đối thủ chấp nhận → server chọn một từ bí mật và mở trận cho cả hai → mỗi người đoán tối đa 6 lần, mỗi lượt 30 giây; sau mỗi lần đoán, người chơi thấy màu các ô của mình và tiến độ của đối thủ → trận kết thúc khi một người đoán đúng, cả hai hết lượt, hoặc một người bỏ cuộc/mất kết nối → hệ thống hiện kết quả (thắng/thua/hòa, từ bí mật, điểm) và cộng điểm: thắng 1, hòa 0,5, thua 0.
-- **UC-04 – Chơi trận PvE với bot:** Người chơi chọn Chơi với Bot → chọn độ khó Dễ / Trung bình / Khó → bấm Bắt đầu → máy chọn từ bí mật → người chơi và bot cùng đoán trên hai bảng riêng, mỗi lượt của người chơi 30 giây; bot đoán sau mỗi khoảng thời gian tùy độ khó (Khó 3–8 giây, Trung bình 8–15 giây, Dễ 15–25 giây) → ván kết thúc khi một bên đoán đúng hoặc cả hai hết 6 lượt → hệ thống hiện kết quả, lưu ván vào máy và gửi kết quả lên server để cộng điểm PvE.
-- **UC-06 – Tra cứu bảng xếp hạng và lịch sử:** Người chơi mở Bảng xếp hạng → hệ thống hiện danh sách mọi người chơi: hạng, tên, số ván, số thắng, tổng điểm, điểm TB đối thủ, số lượt TB và thời gian TB khi thắng; dòng của chính mình được tô màu. Thứ tự xếp: tổng điểm giảm dần → điểm trung bình của các đối thủ đã gặp giảm dần → số lượt trung bình khi thắng tăng dần → thời gian trung bình khi thắng tăng dần → tên. Ở sảnh đối kháng, người chơi xem lịch sử các trận PvP của mình, mới nhất trước: đối thủ, kết quả, điểm, số lượt, thời gian.
+**Bước 2: Phạm vi hệ thống.** Những người được vào hệ thống và chức năng mỗi người được thực hiện:
+- **Khách** (chưa đăng nhập):
+  - Đăng kí tài khoản (tên đăng nhập, mật khẩu)
+  - Đăng nhập
+- **Người chơi** (đã đăng nhập):
+  - Đăng xuất
+  - Xem màn hình chính: lời chào, tổng điểm, số ván đã chơi, số ván thắng
+  - Luyện tập một mình (không tính điểm)
+  - **Chơi với máy (bot)** theo độ khó Dễ / Trung bình / Khó *(UC-04 – chức năng cá nhân)*
+  - Xem danh sách người chơi: tên, điểm, trạng thái (rảnh / bận / không trực tuyến)
+  - **Thách đấu một người chơi đang rảnh và chơi trận đối kháng**, có server làm trọng tài *(UC-03 – chức năng cá nhân)*
+  - Nhận lời mời thách đấu: chấp nhận hoặc từ chối
+  - Hủy lời mời mình đã gửi khi đối thủ chưa trả lời
+  - Bỏ cuộc giữa trận; mời đối thủ tái đấu sau khi trận kết thúc
+  - **Xem bảng xếp hạng toàn hệ thống** *(UC-06 – chức năng cá nhân)*
+  - Xem lịch sử đấu đối kháng và lịch sử đấu với máy của mình
 
-**Bước 4 – Đối tượng cần quản lý và thuộc tính.**
-- Người chơi: tên đăng nhập, mật khẩu (lưu dạng băm), điểm PvP, điểm PvE, tổng điểm.
-- Người chơi online: người chơi, kết nối, trạng thái rảnh/bận.
-- Lời mời thách đấu: người mời, người được mời, thời điểm mời.
-- Trận đấu: từ bí mật, trạng thái, thời điểm bắt đầu/kết thúc, người thắng, có hòa không.
-- Trạng thái của một người trong trận: các từ đã đoán, màu các ô, đã đoán đúng chưa, bỏ cuộc/mất kết nối, số lượt hết giờ.
-- Bản ghi lịch sử đấu: người chơi, đối thủ, kết quả, điểm nhận, số lượt và thời gian của hai bên, chế độ (PvP/PvE), từ bí mật, thời điểm.
-- Bot: tên, độ khó.
-- Dòng bảng xếp hạng: người chơi, tổng điểm, điểm TB đối thủ, số lượt TB khi thắng, thời gian TB khi thắng, số ván, số thắng.
+Những chức năng không đề cập đến thì mặc định không thuộc phạm vi của hệ thống (ví dụ: đổi mật khẩu, nhắn tin, quản trị viên).
 
-**Bước 5 – Quan hệ.**
-- Một người chơi có nhiều bản ghi lịch sử; mỗi trận PvP tạo 2 bản ghi (mỗi người một bản), mỗi ván PvE tạo 1 bản ghi.
-- Một người chơi có tối đa một phiên online; một lời mời gồm 2 người chơi online.
-- Một trận gồm đúng 2 trạng thái người chơi; người thắng là một trong hai.
-- Một bản ghi PvE có đối thủ là một bot; mỗi độ khó có đúng một bot.
-- Mỗi người chơi có một dòng trên bảng xếp hạng.
+**Bước 3: Hoạt động nghiệp vụ của các chức năng.**
+
+*Các chức năng không thuộc phần cá nhân (tóm tắt):*
+- Đăng kí / đăng nhập: khách nhập tên đăng nhập, mật khẩu (và địa chỉ server) → hệ thống kiểm tra trên server → thành công thì vào màn hình chính, sai thì báo lỗi.
+- Luyện tập: người chơi chọn Luyện tập → bấm Bắt đầu → đoán từ bí mật trong 6 lượt, đồng hồ chỉ đếm thời gian chơi → hệ thống hiện kết quả, không cộng điểm.
+- Xem lịch sử đấu: ở sảnh đối kháng (hoặc màn chơi với máy), hệ thống hiện thống kê và danh sách các trận đối kháng (hoặc các ván đấu với máy) của người chơi, mới nhất trước.
+
+*Các chức năng cá nhân (mô tả chi tiết):*
+
+- **Người chơi thách đấu và chơi trận đối kháng (UC-03):** Người chơi đăng nhập vào hệ thống → chọn chức năng Người vs Người → hệ thống hiện sảnh đối kháng: số người đang trực tuyến, thống kê đối kháng của mình (số ván, số thắng, điểm đối kháng), danh sách người chơi (tên, điểm, trạng thái rảnh / bận / không trực tuyến; chỉ người đang rảnh mới có nút MỜI) và lịch sử đối kháng → Người chơi click MỜI ở dòng của người muốn thách đấu → hệ thống hiện hộp thoại "Thách đấu {tên}?" → Người chơi click Thách đấu → hệ thống gửi lời mời và hiện dải "Đang chờ phản hồi..." kèm nút Hủy lời mời; trên máy đối thủ hiện hộp thoại "{tên} muốn thách đấu bạn!" với nút Từ chối / Chấp nhận; lời mời tự hủy sau 15 giây nếu không có trả lời → Đối thủ click Chấp nhận → server chuyển cả hai người sang trạng thái bận, chọn ngẫu nhiên một từ bí mật và mở trận cho cả hai máy → hệ thống hiện màn chơi: tên đối thủ, đồng hồ 30 giây cho mỗi lượt, bảng của đối thủ, bảng của mình, bàn phím → Người chơi gõ 5 chữ và click ENTER → server kiểm tra từ có trong từ điển, chấm màu từng ô và gửi kết quả về; bảng của mình hiện hàng vừa đoán với màu từng ô, bảng của đối thủ chỉ hiện màu (không hiện chữ) để thấy tiến độ của nhau; hết 30 giây mà chưa gửi thì lượt đó bị tính là đã dùng. Hai người cùng đoán song song (không chờ nhau). Người nào dùng hết 6 lượt mà chưa đoán đúng thì dừng lại và chờ người kia ("Đang chờ đối thủ hoàn thành..."). Trận kết thúc ngay khi có một trong các trường hợp: một người đoán đúng, cả hai đã hết 6 lượt, một người bỏ cuộc hoặc mất kết nối quá 15 giây → server xác định kết quả: **ai đoán đúng trước thì thắng ngay**, trận dừng luôn và người kia không đoán tiếp; cả hai hết lượt mà không ai đoán đúng thì hòa; người bỏ cuộc hoặc mất kết nối thì thua → server lưu kết quả trận cho cả hai người và cộng điểm đối kháng: thắng 1 điểm, hòa 0,5 điểm, thua 0 điểm → hệ thống hiện bảng kết quả: thắng / hòa / thua, từ bí mật, điểm nhận, số lượt, thời gian, nút Tái đấu và Về menu → Người chơi click Về menu → hệ thống báo server người chơi rời trận, chuyển người chơi về trạng thái rảnh và quay lại sảnh đối kháng với điểm và lịch sử đã cập nhật.
+
+- **Người chơi chơi với máy (UC-04):** Người chơi đăng nhập vào hệ thống → chọn chức năng Chơi với Bot → hệ thống hiện màn đấu với máy: 3 mức độ khó Dễ / Trung bình / Khó kèm mô tả, nút Bắt đầu, thống kê đấu với máy của mình (số ván, số thắng, thời gian thắng nhanh nhất) và lịch sử đấu với máy → Người chơi chọn một độ khó và click Bắt đầu → hệ thống chọn ngẫu nhiên một từ bí mật và hiện màn chơi: tên bot ("Bot - Dễ" / "Bot - Trung bình" / "Bot - Khó"), đồng hồ 30 giây cho mỗi lượt, bảng của bot, bảng của mình, bàn phím; trong lúc ván diễn ra người chơi ở trạng thái bận nên không ai mời được → Người chơi gõ 5 chữ và click ENTER → hệ thống kiểm tra từ hợp lệ, chấm màu và hiện hàng vừa đoán; hết 30 giây thì nếu đang gõ đủ 5 chữ hợp lệ hệ thống tự gửi, nếu không thì mất lượt. Cùng lúc, bot tự đoán trên bảng của nó sau mỗi khoảng thời gian tùy độ khó (Khó 3–8 giây, Trung bình 8–15 giây, Dễ 15–25 giây), bot khó hơn chọn từ thông minh hơn dựa trên màu các lượt trước. Bên nào dùng hết 6 lượt mà chưa đoán đúng thì dừng lại, bên kia đoán tiếp. Ván kết thúc ngay khi một bên đoán đúng, cả hai đã hết 6 lượt, hoặc người chơi bỏ cuộc → hệ thống xác định kết quả: **bên nào đoán đúng trước thì thắng ngay**, ván dừng luôn; cả hai hết lượt mà không bên nào đoán đúng thì hòa; người chơi bỏ cuộc thì thua → hệ thống hiện bảng kết quả: thắng / hòa / thua, từ bí mật, điểm, số lượt, thời gian → kết quả ván được gửi lên server; server lưu kết quả và cộng điểm đấu với máy: thắng 1, hòa 0,5, thua 0 (một ván chỉ được cộng điểm một lần) → Người chơi click Về menu → hệ thống quay lại màn đấu với máy, thống kê và lịch sử có thêm ván vừa chơi.
+
+- **Người chơi xem bảng xếp hạng (UC-06):** Người chơi đăng nhập vào hệ thống → click Bảng xếp hạng ở màn hình chính → hệ thống lấy dữ liệu từ server và hiện tổng số người chơi cùng bảng xếp hạng mọi người chơi trong hệ thống, mỗi người một dòng: hạng (3 hạng đầu có huy chương), tên, số ván, số thắng, tổng điểm, điểm trung bình của các đối thủ đã gặp, số lượt trung bình khi thắng, thời gian trung bình khi thắng; dòng của chính người chơi có chữ "(bạn)" và được tô màu. Thứ tự xếp: tổng điểm giảm dần → điểm trung bình của các đối thủ đã gặp giảm dần → số lượt trung bình khi thắng tăng dần → thời gian trung bình khi thắng tăng dần → tên → Người chơi click Quay lại → hệ thống về màn hình chính.
+
+**Bước 4: Thông tin các đối tượng cần xử lí, quản lí.**
+
+Nhóm thông tin liên quan đến con người:
+- Người chơi: tên đăng nhập, mật khẩu (lưu dạng mã hóa), điểm đối kháng, điểm đấu với máy, tổng điểm (bằng tổng hai loại điểm), trạng thái (rảnh / bận / không trực tuyến).
+- Bot (máy): tên, độ khó (Dễ / Trung bình / Khó).
+
+Nhóm thông tin liên quan đến thách đấu và trận đấu:
+- Lời mời thách đấu: người mời, người được mời, thời điểm mời (hết hạn sau 15 giây).
+- Trận đấu: mã trận, từ bí mật, hai người chơi, trạng thái trận (đang chơi / đã kết thúc), thời điểm bắt đầu, thời điểm kết thúc, người thắng hoặc hòa, thời gian mỗi lượt.
+- Lượt đoán: từ đã đoán, màu của 5 ô.
+- Kết quả trận (lịch sử đấu) của một người chơi: mã trận, người chơi, đối thủ, chế độ (đối kháng / đấu với máy), kết quả (thắng / hòa / thua), điểm nhận, số lượt và thời gian của mình, số lượt và thời gian của đối thủ, từ bí mật, thời điểm.
+
+Nhóm thông tin liên quan đến thống kê:
+- Bảng xếp hạng: mỗi người chơi một dòng gồm tổng điểm, số ván, số thắng, điểm trung bình của các đối thủ đã gặp, số lượt trung bình khi thắng, thời gian trung bình khi thắng.
+- Thống kê đối kháng của một người chơi: số ván, số thắng, điểm đối kháng.
+- Thống kê đấu với máy của một người chơi: số ván, số thắng, thời gian thắng nhanh nhất.
+
+**Bước 5: Quan hệ giữa các đối tượng, thông tin.**
+- Một người chơi có nhiều kết quả trận (lịch sử đấu).
+- Một trận đối kháng có đúng 2 người chơi và tạo ra 2 kết quả trận, mỗi người một kết quả; một ván đấu với máy tạo ra 1 kết quả trận.
+- Một người chơi có thể gửi nhiều lời mời và nhận nhiều lời mời; mỗi lời mời gồm đúng 1 người mời và 1 người được mời; một lời mời được chấp nhận tạo ra 1 trận đấu.
+- Tại một thời điểm, một người chơi chỉ ở trong tối đa 1 trận; người đang bận không nhận được lời mời mới.
+- Một trận có 1 từ bí mật; mỗi người chơi trong trận có tối đa 6 lượt đoán.
+- Mỗi độ khó có đúng 1 bot; một bot đấu được nhiều ván với nhiều người chơi.
+- Mỗi người chơi có đúng 1 dòng trên bảng xếp hạng, được tính từ các kết quả trận của người đó.
 
 ### S2. Kịch bản UC-03 – Chơi trận PvP thời gian thực
 
@@ -201,7 +446,7 @@ Hai lớp tiện ích mạng không phải Control và không vẽ trên biểu 
 | Tiền điều kiện | Cả hai đã đăng nhập, đang kết nối tới server và đang rảnh (`idle`) |
 | Hậu điều kiện | Kết quả trận được lưu thành 2 bản ghi `tblMatchHistory`; điểm PvP của hai người được cộng; cả hai trở về trạng thái rảnh khi rời màn kết quả |
 | Kịch bản chính | 1. Tại màn hình chính, Player bấm thẻ **Người vs Người**.<br>2. Sảnh đối kháng hiện: danh sách người chơi online (tên, điểm, trạng thái, nút MỜI), thống kê và lịch sử PvP.<br>3. Player bấm **MỜI** ở dòng của Opponent.<br>4. Hộp thoại "Thách đấu Opponent?" hiện với nút Hủy / Thách đấu; Player bấm **Thách đấu**.<br>5. Sảnh hiện dải "Đang chờ phản hồi…". Trên máy Opponent hiện hộp thoại "Player muốn thách đấu bạn!" với nút Từ chối / Chấp nhận.<br>6. Opponent bấm **Chấp nhận**.<br>7. Cả hai máy chuyển sang màn chơi: đồng hồ 30 giây, bảng của đối thủ, bảng của mình, bàn phím.<br>8. Player gõ 5 chữ và bấm ENTER. Hàng vừa đoán đổi màu xanh/vàng/xám; Opponent thấy tiến độ của Player.<br>9. Lặp bước 8 (cả hai cùng chơi) đến khi một người đoán đúng hoặc cả hai hết 6 lượt.<br>10. Bảng kết quả hiện: thắng/thua/hòa, từ bí mật, điểm nhận (+1 / +0,5 / +0), số lượt, thời gian; nút **Tái đấu** và **VỀ MENU**.<br>11. Player bấm **VỀ MENU**; app báo server Player rời trận và quay lại màn trước khi vào trận (sảnh đối kháng), thống kê và điểm PvP đã cập nhật. |
-| Ngoại lệ | 3a. Opponent đang bận: dòng của Opponent hiện "Đang bận" và nút BẬN (không bấm được); nếu Opponent vừa chuyển sang bận lúc Player gửi lời mời thì hiện "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)."<br>3b. Opponent vừa offline: "Đối thủ đã offline."<br>4a. Opponent vừa vào trận khác (hoặc vừa offline) trong lúc hộp thoại "Thách đấu Opponent?" đang mở: Player bấm **Thách đấu** thì app không gửi lời mời và không hiện dải chờ, sảnh hiện "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)." (hoặc "Đối thủ đã offline.").<br>5a. Quá 15 giây Opponent không trả lời: lời mời tự hủy, Player thấy "Hết thời gian chờ phản hồi."<br>6a. Opponent bấm **Từ chối**: Player thấy "Đối thủ đã từ chối lời mời."<br>8a. Từ chưa đủ 5 chữ: "Cần đủ 5 chữ cái!", không mất lượt.<br>8b. Từ không có trong từ điển: "Từ không có trong từ điển!", không mất lượt.<br>8c. Hết 30 giây mà chưa gửi: lượt đó bị tính là đã dùng (hết giờ).<br>9a. Một người bấm thoát và chọn **Bỏ cuộc**: người kia thắng.<br>9b. Một người mất kết nối: server chờ 15 giây để kết nối lại; quá thời gian thì người đó thua.<br>10a. Cả hai đoán đúng cùng lúc: ít lượt hơn thắng; bằng lượt thì nhanh hơn thắng; bằng cả hai thì hòa. Cả hai hết lượt mà không đoán đúng: hòa. |
+| Ngoại lệ | 3a. Opponent đang bận: dòng của Opponent hiện "Đang bận" và nút BẬN (không bấm được); nếu Opponent vừa chuyển sang bận lúc Player gửi lời mời thì hiện "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)."<br>3b. Opponent vừa offline: "Đối thủ đã offline."<br>4a. Opponent vừa vào trận khác (hoặc vừa offline) trong lúc hộp thoại "Thách đấu Opponent?" đang mở: Player bấm **Thách đấu** thì app không gửi lời mời và không hiện dải chờ, sảnh hiện "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)." (hoặc "Đối thủ đã offline.").<br>5a. Quá 15 giây Opponent không trả lời: lời mời tự hủy, Player thấy "Hết thời gian chờ phản hồi."<br>6a. Opponent bấm **Từ chối**: Player thấy "Đối thủ đã từ chối lời mời."<br>8a. Từ chưa đủ 5 chữ: "Cần đủ 5 chữ cái!", không mất lượt.<br>8b. Từ không có trong từ điển: "Từ không có trong từ điển!", không mất lượt.<br>8c. Hết 30 giây mà chưa gửi: lượt đó bị tính là đã dùng (hết giờ).<br>9a. Một người bấm thoát và chọn **Bỏ cuộc**: người kia thắng.<br>9b. Một người mất kết nối: server chờ 15 giây để kết nối lại; quá thời gian thì người đó thua.<br>9c. Một người đã hết 6 lượt mà chưa đoán đúng: người đó chờ ("Đang chờ đối thủ hoàn thành..."); nếu người kia đoán đúng thì người kia thắng, nếu người kia cũng hết lượt thì hòa.<br>10a. Ai đoán đúng trước thì thắng ngay, trận dừng luôn, người kia không được đoán tiếp. Cả hai hết lượt mà không đoán đúng: hòa. |
 
 ### S3. Kịch bản UC-04 – Chơi trận PvE với bot
 
@@ -214,16 +459,16 @@ Hai lớp tiện ích mạng không phải Control và không vẽ trên biểu 
 | Kịch bản chính | 1. Tại màn hình chính, Player bấm thẻ **Chơi với Bot**.<br>2. Màn PvE hiện: 3 nút độ khó Dễ / Trung bình / Khó, nút **BẮT ĐẦU PvE**, thống kê và lịch sử PvE.<br>3. Player chọn **Khó** rồi bấm **BẮT ĐẦU PvE**.<br>4. Màn chơi hiện: đồng hồ 30 giây, bảng của "Bot - Khó", bảng của mình, bàn phím.<br>5. Player gõ 5 chữ và bấm ENTER; hàng vừa đoán đổi màu. Bot tự đoán trên bảng của nó sau mỗi 3–8 giây.<br>6. Lặp bước 5 đến khi một bên đoán đúng hoặc cả hai hết 6 lượt.<br>7. Bảng kết quả hiện: thắng/thua/hòa, từ bí mật, điểm, số lượt, thời gian.<br>8. Player bấm **VỀ MENU**; app quay lại màn chơi với bot, thống kê và lịch sử PvE có ván vừa chơi. |
 | Ngoại lệ | 5a. Từ chưa đủ 5 chữ: "Cần đủ 5 chữ cái!", không mất lượt.<br>5b. Từ không hợp lệ: "Từ không hợp lệ!", không mất lượt.<br>5c. Hết 30 giây: nếu đang gõ đủ 5 chữ hợp lệ thì tự gửi, nếu không thì mất lượt.<br>6a. Player bấm thoát và chọn **Bỏ cuộc** khi chưa đoán xong: ván kết thúc, Player thua.<br>7a. Không kết nối được server: ván vẫn lưu trên máy với trạng thái `PENDING`; khi kết nối lại, app tự gửi lên server và chỉ đánh dấu `SYNCED` khi server xác nhận (`PVE_MATCH_RESULT_ACK`).<br>7b. Server nhận trùng kết quả một ván (cùng `match_id`): không cộng điểm lần hai. |
 
-### S4. Kịch bản UC-06 – Tra cứu bảng xếp hạng và lịch sử
+### S4. Kịch bản UC-06 – Xem bảng xếp hạng
 
 | Mục | Nội dung |
 |---|---|
-| Use case | Tra cứu bảng xếp hạng và lịch sử đấu (gồm 2 chức năng: xem bảng xếp hạng; xem lịch sử đấu PvP và PvE) |
+| Use case | Xem bảng xếp hạng |
 | Actor | Người chơi (Player) |
 | Tiền điều kiện | Player đã đăng nhập |
 | Hậu điều kiện | Không thay đổi dữ liệu |
-| Kịch bản chính | 1. Tại màn hình chính, Player bấm **Bảng xếp hạng**.<br>2. Màn bảng xếp hạng hiện số người chơi và danh sách: hạng (3 hạng đầu có huy chương), tên, số ván, số thắng, tổng điểm, điểm TB đối thủ, số lượt TB khi thắng, thời gian TB khi thắng; dòng của Player có chữ "(bạn)" và được tô màu.<br>3. Player quay về màn hình chính và bấm thẻ **Người vs Người**.<br>4. Sảnh đối kháng hiện phần thống kê PvP (số ván, số thắng, điểm PvP) và lịch sử đối kháng của Player, mới nhất trước: kết quả (THẮNG / HÒA / THUA), đối thủ, điểm nhận.<br>5. Player quay về màn hình chính và bấm thẻ **Chơi với Bot**.<br>6. Màn PvE hiện thống kê (số ván PvE, số thắng, thời gian thắng nhanh nhất) và lịch sử PvE của Player, mới nhất trước: độ khó của bot, kết quả, điểm, số lượt, thời gian. |
-| Ngoại lệ | 2a. Chưa nhận được dữ liệu từ server hoặc mất kết nối: hiện tạm bảng xếp hạng tính từ dữ liệu trên máy (Room); khi dữ liệu server về thì thay bằng bảng của server.<br>2b. Hai người bằng tổng điểm: xếp theo điểm TB đối thủ đã gặp, rồi số lượt TB khi thắng, rồi thời gian TB khi thắng, rồi tên.<br>4a. Player chưa chơi trận PvP nào: hiện "CHƯA CÓ LỊCH SỬ ĐỐI KHÁNG" và "Hãy thách đấu ai đó!".<br>4b. Có trận PvP đã chơi trên máy nhưng chưa có trên server: vẫn được hiện cùng lịch sử từ server.<br>6a. Có ván PvE chưa gửi được lên server (mất mạng): vẫn hiện trong lịch sử PvE, lấy từ dữ liệu trên máy.<br>6b. Player chưa chơi ván PvE nào: hiện "CHƯA CÓ LỊCH SỬ PvE" và "Hãy thử đấu với Bot!". |
+| Kịch bản chính | 1. Tại màn hình chính, Player bấm **Bảng xếp hạng**.<br>2. Màn bảng xếp hạng hiện số người chơi và danh sách: hạng (3 hạng đầu có huy chương), tên, số ván, số thắng, tổng điểm, điểm TB đối thủ, số lượt TB khi thắng, thời gian TB khi thắng; dòng của Player có chữ "(bạn)" và được tô màu.<br>3. Player bấm **Quay lại**; hệ thống trở về màn hình chính. |
+| Ngoại lệ | 2a. Chưa nhận được dữ liệu từ server hoặc mất kết nối: hiện tạm bảng xếp hạng tính từ dữ liệu trên máy (Room); khi dữ liệu server về thì thay bằng bảng của server.<br>2b. Hai người bằng tổng điểm: xếp theo điểm TB đối thủ đã gặp, rồi số lượt TB khi thắng, rồi thời gian TB khi thắng, rồi tên. |
 
 ---
 
@@ -783,6 +1028,8 @@ Không vẽ: `LoginFragment` (đăng nhập là tiền điều kiện, không th
 ### C2. Biểu đồ lớp thiết kế
 
 > **Cách vẽ:** chia biểu đồ thành 2 package giống biểu đồ CSDL: `client` (ứng dụng Android) và `server`. Các lớp xếp trong package của mình theo tầng View → Control → DAO → Entity. Giữa hai package chỉ có đường `ClientController – ServerController (TCP)` (và đường thực thể nối sang bot ở UC-04). D2, E2 chia y như vậy.
+>
+> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_pvp_lobby.xml` – PvPLobbyFragment · `dialog_challenge_confirm.xml` – ChallengeConfirmDialog · `activity_main.xml` – MainActivity · `dialog_incoming_invite.xml` – IncomingInviteDialog · `fragment_game.xml` – GameFragment · `bottom_sheet_result.xml` – ResultBottomSheetFragment · `bottom_sheet_exit.xml` – ExitBottomSheetFragment. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
 
 #### Package `client` (ứng dụng Android)
 
@@ -1317,7 +1564,7 @@ Enum `MatchStatus` chỉ hiện ở kiểu thuộc tính `status : MatchStatus`,
 *Ghi chú (đúng như code chạy):*
 - *Bước 50, 72, 113, 196 (và mọi mũi tên ClientController → ServerController): gửi gói tin qua TCP là **gửi bất đồng bộ**. `sendToServer()` ghi gói lên socket rồi trả về ngay, không chờ server trả lời. Vì vậy sau bước 50, client đi tiếp ở bước 51–53 (hiện dải chờ), còn server xử lý song song từ bước 54. Trên Visual Paradigm vẽ các mũi tên này là **Asynchronous Message** (đầu mũi tên mở), không có mũi tên trả về trực tiếp; câu trả lời của server là một gói tin riêng đi ngược lại (ví dụ RECEIVE_INVITE, GAME_START).*
 - *Bước 47: `sendInvite()` kiểm tra lại trạng thái của Opponent trong danh sách online mới nhất. Nếu Opponent đã bận hoặc offline (đổi trong lúc hộp thoại còn mở) thì hàm trả về lý do (`target_busy` / `target_offline`), không gửi gói (bỏ bước 48–53), và sảnh hiện thông báo tương ứng (ngoại lệ 4a của S2). Khi gửi được, hàm trả về rỗng (`null`) và sảnh mới hiện "Đã gửi lời mời tới {tên}...".*
-- *Bước 18: `connectSession()` còn gửi `HISTORY_REQUEST` để hiện lịch sử PvP (vẽ ở E3 (b)) và gửi lại các ván PvE chưa đồng bộ; không vẽ lại ở đây.*
+- *Bước 18: `connectSession()` còn gửi `HISTORY_REQUEST` để hiện lịch sử PvP (không thuộc chức năng cá nhân, không vẽ) và gửi lại các ván PvE chưa đồng bộ; không vẽ lại ở đây.*
 - *Bước 92: mỗi lần chuyển màn, MainActivity báo trạng thái cho server (màn chơi → busy, các màn khác → idle); `setPlayerStatus()` chỉ gửi khi trạng thái đổi, nên lúc mở sảnh (đang idle) không có gói nào.*
 - *Bước 104: `initPvpGame()` còn chạy nền `getSessionPlayer()` (đọc Room giống bước 6–15) và `listenToPvpNetworkMessages()` để GameViewModel nghe các gói của trận qua `ClientController.incomingMessages` (vì vậy các mũi tên gói trận đi từ ClientController tới GameViewModel).*
 - *Bước 209: khi sảnh hiện lại, `PvPLobbyFragment.onResume()` gọi lại `loadData()` (như bước 3–39).*
@@ -1382,6 +1629,8 @@ Không vẽ: `PvPLobbyFragment` và các hộp thoại mời (UC-03), `LoginFrag
 | **ExitBottomSheetFragment** (View) – `bottom_sheet_exit.xml` | "Thoát ván đấu?", "Bạn sẽ bị tính thua (0 điểm).". Nút TIẾP TỤC CHƠI, BỎ CUỘC (ngoại lệ 6a của S3) |
 
 ### D2. Biểu đồ lớp thiết kế
+
+> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_pve_lobby.xml` – PvELobbyFragment · `activity_main.xml` – MainActivity · `fragment_game.xml` – GameFragment · `bottom_sheet_result.xml` – ResultBottomSheetFragment · `bottom_sheet_exit.xml` – ExitBottomSheetFragment. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
 
 #### Package `client` (ứng dụng Android)
 
@@ -1766,12 +2015,12 @@ Các enum `SkillLevel`, `TileStatus`, `GameType` chỉ hiện ở kiểu của t
 | 115 | PvELobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy màn chơi với bot: chọn độ khó, thống kê và lịch sử PvE |
 
 *Ghi chú (đúng như code chạy):*
-- *Bước 3: khi mở, PvELobbyFragment tải thống kê và lịch sử PvE (vẽ ở E3 (c)).*
+- *Bước 3: khi mở, PvELobbyFragment tải thống kê và lịch sử PvE (không thuộc chức năng cá nhân, không vẽ).*
 - *Bước 14: mỗi lần chuyển màn, MainActivity báo trạng thái cho server (màn chơi → busy, các màn khác → idle); chỉ gửi khi trạng thái đổi.*
 - *Bước 26: `initGame()` còn chạy nền `getSessionPlayer()` (đọc Room).*
-- *Bước 114: khi màn PvE hiện lại, `PvELobbyFragment.onResume()` gọi lại `loadPlayer()` (luồng như E3 (c)).*
+- *Bước 114: khi màn PvE hiện lại, `PvELobbyFragment.onResume()` gọi lại `loadPlayer()` để làm mới thống kê và lịch sử PvE (không vẽ).*
 - *Bước 69–101: việc lưu và gửi chạy nền (coroutine); bảng kết quả hiện ngay khi có `gameResult`, không chờ server trả lời.*
-- *Bước 97: sau khi đánh dấu `SYNCED`, ClientController gửi thêm `HISTORY_REQUEST` để làm mới lịch sử (luồng như E3 (c)).*
+- *Bước 97: sau khi đánh dấu `SYNCED`, ClientController gửi thêm `HISTORY_REQUEST` để làm mới lịch sử (không vẽ).*
 - *Mất kết nối (ngoại lệ 7a của S3): `sendPveMatchResult()` không gửi, ván giữ `PENDING`; lần kết nối sau `syncPendingPveMatches()` gửi lại, phần server giống các bước trên.*
 - *Hai loop (lượt của người chơi và lượt của bot) chạy cùng lúc. Trên Visual Paradigm đặt cả hai trong một khung **par** (Combined Fragment, operator `par`), mỗi loop là một operand, ngăn bằng đường nét đứt.*
 
@@ -1780,7 +2029,7 @@ Các enum `SkillLevel`, `TileStatus`, `GameType` chỉ hiện ở kiểu của t
 
 ---
 
-## E. UC-06 – TRA CỨU BẢNG XẾP HẠNG & LỊCH SỬ
+## E. UC-06 – XEM BẢNG XẾP HẠNG
 
 ### E0. Cách làm theo giáo trình (vì sao có lớp này, vì sao không có lớp kia)
 
@@ -1790,46 +2039,41 @@ Các enum `SkillLevel`, `TileStatus`, `GameType` chỉ hiện ở kiểu của t
 
 | Bước trong kịch bản S4 | Giao diện | Lớp |
 |---|---|---|
-| 1, 3 | Màn hình chính: nút BXH, thẻ Người vs Người | `MenuFragment` |
+| 1 | Màn hình chính: nút BXH | `MenuFragment` |
 | 2 | Bảng xếp hạng | `LeaderboardFragment` |
 | 2 | Một dòng của bảng xếp hạng | `LeaderboardAdapter` |
-| 4 | Phần thống kê và lịch sử đối kháng ở sảnh PvP | `PvPLobbyFragment` |
-| 5 | Màn hình chính: thẻ Chơi với Bot | `MenuFragment` |
-| 6 | Phần thống kê và lịch sử PvE ở màn chọn bot | `PvELobbyFragment` |
 
-Không vẽ: các màn chơi và hộp thoại (UC-03, UC-04), `LoginFragment`.
+Không vẽ: các màn chơi và hộp thoại (UC-03, UC-04), `LoginFragment`; phần lịch sử đấu ở `PvPLobbyFragment`, `PvELobbyFragment` (không thuộc chức năng cá nhân).
 
-**Bước 2 – Lớp giao diện.** Bảng xếp hạng kiểu `Table`, số người chơi kiểu `Label`, nút Quay lại kiểu `submit`. Danh sách đang hiện được giữ ở lớp điều khiển (`entries`, `pvpHistory`, `pveHistory`).
+**Bước 2 – Lớp giao diện.** Bảng xếp hạng kiểu `Table`, số người chơi kiểu `Label`, nút Quay lại kiểu `submit`. Danh sách đang hiện được giữ ở lớp điều khiển (`entries`).
 
 **Bước 3 – DAO và lớp điều khiển.**
-- Lớp điều khiển: `LeaderboardViewModel`, `PvPLobbyViewModel`, `PvELobbyViewModel`, `ClientController` (gửi yêu cầu, nhận gói tin, bảng tạm trên máy) ở client; `ServerController` ở server.
+- Lớp điều khiển: `LeaderboardViewModel`, `ClientController` (gửi yêu cầu, nhận gói tin, bảng tạm trên máy) ở client; `ServerController` ở server.
 - Hàm `ServerController.getLeaderboard` tương ứng lớp `TKHoclucDAO` của giáo trình: tính thống kê từ dữ liệu. Giáo trình tính bằng câu SQL; ở đây code tính trong Kotlin từ 2 DAO, nên đặt ở lớp Control.
 - DAO:
   - Lấy mọi người chơi → `PlayerRepository.getAllPlayers`.
   - Lấy toàn bộ lịch sử để tính thống kê → `MatchHistoryRepository.getAllCompetitiveRecords`.
-  - Lấy lịch sử của một người trên server → `MatchHistoryRepository.getHistoryForPlayer`.
-  - Lấy người chơi và lịch sử trên máy (dùng cho lịch sử PvE) → `PlayerDao.getPlayerById`, `GameRecordDao.getRecordsForPlayer`.
+  - Lấy người chơi đang đăng nhập trên máy (để đánh dấu dòng của mình) → `PlayerDao.getPlayerById`, `GameRecordDao.getRecordsForPlayer`.
   - Tính bảng tạm từ dữ liệu trên máy → `ClientController.getLocalLeaderboard`, đọc `PlayerDao.getAllPlayers` và `GameRecordDao.getRecordsForPlayer`.
 - Chỉ ghi các phương thức của `ClientController` / `ServerController` mà UC-06 dùng (UC-06 chỉ đọc dữ liệu, không đụng tới người online hay trận đấu).
 
-**Bước 4 – Lớp thực thể liên quan.** `ServerPlayerEntity`, `ServerMatchRecord` (dữ liệu nguồn), `LeaderboardEntryDto`, `LeaderboardEntry` (lớp thống kê, giống `TKLoaihocluc` của giáo trình), `Player` (để đánh dấu dòng của mình), `GameRecord` (một dòng lịch sử).
+**Bước 4 – Lớp thực thể liên quan.** `ServerPlayerEntity`, `ServerMatchRecord` (dữ liệu nguồn), `LeaderboardEntryDto`, `LeaderboardEntry` (lớp thống kê, giống `TKLoaihocluc` của giáo trình), `Player` (để đánh dấu dòng của mình), `GameRecord` (các ván trên máy, đóng gói kèm `Player` và dùng để tính bảng tạm).
 
 **Thiết kế động.**
-- UC-06 gồm **2 chức năng khác nhau**, mỗi chức năng một biểu đồ: (a) xem bảng xếp hạng; xem lịch sử đấu, chia theo 2 màn: (b) xem lịch sử đấu PvP ở sảnh đối kháng, (c) xem lịch sử đấu PvE ở màn chơi với bot.
+- UC-06 chỉ có một chức năng (xem bảng xếp hạng) nên vẽ **một** biểu đồ tuần tự.
 - Khối opt: bảng tạm tính từ Room, hiện trước trong lúc chờ server (ngoại lệ 2a).
-- Lược bỏ: việc ghép các trận đã chơi trên máy nhưng chưa có trên server (ngoại lệ 4b) – `PvPLobbyViewModel` tự ghép lịch sử server với lịch sử trên máy ngay khi được tạo (khối `init`), không phải một bước người chơi thấy.
 
 ### E1. Giao diện
 
 | Màn | Nội dung |
 |---|---|
-| **MenuFragment** (View) | Nút **BXH** (btnLeaderboard), thẻ **NGƯỜI VS NGƯỜI** (cardPvp), thẻ **CHƠI VỚI BOT** (cardPve) |
+| **MenuFragment** (View) | Nút **BXH** (btnLeaderboard) |
 | **LeaderboardFragment** (View) – `fragment_leaderboard.xml` | Tiêu đề "BẢNG XẾP HẠNG", "x người chơi". Ghi chú "Xếp theo: 1. Tổng điểm ↓ 2. TB điểm đối thủ ↓ 3. TB lượt thắng ↑ 4. TB giây thắng ↑". Bảng: # · Người chơi (x ván · y thắng) · Điểm · TB đ.thủ · TB lượt · TB giây. Nút Quay lại |
 | **LeaderboardAdapter** (View) – `item_leaderboard_entry.xml` | Mỗi dòng của bảng xếp hạng: hạng (3 hạng đầu có huy chương), chữ cái đầu tên, tên (thêm "(bạn)" nếu là mình), "x ván · y thắng", Điểm, TB đ.thủ, TB lượt, TB giây |
-| **PvPLobbyFragment** (View) – phần lịch sử | Ô thống kê: Ván PvP · Thắng · Điểm PvP. "LỊCH SỬ ĐỐI KHÁNG (n ván)": mỗi dòng gồm nhãn THẮNG / HÒA / THUA · "vs {đối thủ}" · "+x.xđ". Chưa có trận: tiêu đề "CHƯA CÓ LỊCH SỬ ĐỐI KHÁNG", dòng "Hãy thách đấu ai đó!" |
-| **PvELobbyFragment** (View) – phần lịch sử | Ô thống kê: Ván PvE · Thắng · Tốt nhất (thời gian thắng nhanh nhất). "LỊCH SỬ PvE (n ván)": mỗi dòng gồm nhãn THẮNG / HÒA / THUA · "Bot - {độ khó} · n lượt" · thời gian "m:ss" · "+x.xđ". Chưa có ván: tiêu đề "CHƯA CÓ LỊCH SỬ PvE", dòng "Hãy thử đấu với Bot!" |
 
 ### E2. Biểu đồ lớp thiết kế
+
+> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_leaderboard.xml` – LeaderboardFragment · `item_leaderboard_entry.xml` – LeaderboardAdapter. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
 
 #### Package `client` (ứng dụng Android)
 
@@ -1838,8 +2082,6 @@ Không vẽ: các màn chơi và hộp thoại (UC-03, UC-04), `LoginFragment`.
 **MenuFragment (View)**
 ```
 btnLeaderboard : link
-cardPvp : link
-cardPve : link
 ```
 
 **LeaderboardFragment (View)**
@@ -1864,32 +2106,6 @@ Phương thức:
 submitList(newList : List<LeaderboardEntry>)
 ```
 
-**PvPLobbyFragment (View)**
-```
-tvStatGames : Label
-tvStatWins : Label
-tvStatScore : Label
-tvHistoryHeader : Label
-layoutHistoryList : Table
-```
-Phương thức:
-```
-renderHistoryList(history : List<GameRecord>)
-```
-
-**PvELobbyFragment (View)**
-```
-tvStatGames : Label
-tvStatWins : Label
-tvStatBestTime : Label
-tvHistoryHeader : Label
-layoutHistoryList : Table
-```
-Phương thức:
-```
-renderHistoryList(history : List<GameRecord>)
-```
-
 **Control (điều khiển)**
 
 **LeaderboardViewModel (Control)**
@@ -1901,31 +2117,11 @@ Phương thức:
 loadLeaderboard()
 ```
 
-**PvPLobbyViewModel (Control)**
-```
-pvpHistory : StateFlow<List<GameRecord>>
-```
-Phương thức:
-```
-loadData()
-```
-
-**PvELobbyViewModel (Control)**
-```
-pveHistory : StateFlow<List<GameRecord>>
-```
-Phương thức:
-```
-loadPlayer()
-combineAndDeduplicatePvE(serverRecs : List<GameRecord>, localRecs : List<GameRecord>) : List<GameRecord>
-```
-
 **ClientController (Control – client)**
 ```
 getSessionPlayer() : Player
 connectSession(player : Player)
 fetchLeaderboard()
-fetchHistory()
 handleIncomingMessage(msg : Message)
 getLocalLeaderboard(currentUserId : String) : List<LeaderboardEntry>
 ```
@@ -1950,8 +2146,6 @@ getPlayerById(id : String) : PlayerEntity
 **GameRecordDao (DAO – Room)**
 ```
 getRecordsForPlayer(playerId : String) : List<GameRecord>
-insertRecords(records : List<GameRecord>)
-markRecordSynced(id : String, matchPattern : String)
 ```
 
 **Entity (client):** LeaderboardEntry · Player · GameRecord
@@ -1963,7 +2157,6 @@ markRecordSynced(id : String, matchPattern : String)
 **ServerController (Control – server)**
 ```
 handleLeaderboardRequest(connection : ClientConnection)
-handleHistoryRequest(connection : ClientConnection)
 getLeaderboard(currentUserId : String) : List<LeaderboardEntryDto>
 ```
 
@@ -1992,7 +2185,6 @@ ExposedPlayerRepository()
 
 **MatchHistoryRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedMatchHistoryRepository`)**
 ```
-getHistoryForPlayer(playerId : String, username : String) : List<ServerMatchRecord>
 getAllCompetitiveRecords() : List<ServerMatchRecord>
 ```
 
@@ -2017,13 +2209,13 @@ ExposedMatchHistoryRepository()
 |---|---|
 | DAO – DAO (kế thừa, client) | `PlayerDao` —▷ `client::DAO` · `GameRecordDao` —▷ `client::DAO` |
 | DAO – DAO (kế thừa, server) | `ExposedPlayerRepository` —▷ `server::DAO` · `ExposedMatchHistoryRepository` —▷ `server::DAO` · `ExposedPlayerRepository` —▷ `PlayerRepository` · `ExposedMatchHistoryRepository` —▷ `MatchHistoryRepository` |
-| View – View | MenuFragment – LeaderboardFragment · LeaderboardFragment – LeaderboardAdapter · MenuFragment – PvPLobbyFragment · MenuFragment – PvELobbyFragment |
-| View – Control | LeaderboardFragment – LeaderboardViewModel · PvPLobbyFragment – PvPLobbyViewModel · PvELobbyFragment – PvELobbyViewModel |
-| Control – Control / DAO | LeaderboardViewModel – ClientController · PvPLobbyViewModel – ClientController · PvELobbyViewModel – ClientController · ClientController – ServerController (TCP) · ClientController – PlayerDao · ClientController – GameRecordDao · ServerController – PlayerRepository · ServerController – MatchHistoryRepository |
-| Control/DAO – Entity | PlayerRepository – ServerPlayerEntity · MatchHistoryRepository – ServerMatchRecord · ServerController – LeaderboardEntryDto · ClientController – LeaderboardEntry · ClientController – GameRecord · ClientController – Player · PlayerDao – PlayerEntity · GameRecordDao – GameRecord · LeaderboardViewModel – Player · PvPLobbyViewModel – Player · PvELobbyViewModel – Player · PvELobbyViewModel – GameRecord |
+| View – View | MenuFragment – LeaderboardFragment · LeaderboardFragment – LeaderboardAdapter |
+| View – Control | LeaderboardFragment – LeaderboardViewModel |
+| Control – Control / DAO | LeaderboardViewModel – ClientController · ClientController – ServerController (TCP) · ClientController – PlayerDao · ClientController – GameRecordDao · ServerController – PlayerRepository · ServerController – MatchHistoryRepository |
+| Control/DAO – Entity | PlayerRepository – ServerPlayerEntity · MatchHistoryRepository – ServerMatchRecord · ServerController – LeaderboardEntryDto · ClientController – LeaderboardEntry · ClientController – GameRecord · ClientController – Player · PlayerDao – PlayerEntity · GameRecordDao – GameRecord · LeaderboardViewModel – Player |
 | Entity – Entity | ServerMatchRecord ◇— ServerPlayerEntity (playerId) · LeaderboardEntryDto ◇— ServerPlayerEntity (id) · LeaderboardEntry ◇— Player (id) · Player ◇— GameRecord (gameHistory) |
 
-### E3. Tuần tự (a) – Xem bảng xếp hạng
+### E3. Biểu đồ tuần tự – Xem bảng xếp hạng
 
 **Lifeline:** Player (actor) · MenuFragment · LeaderboardFragment · LeaderboardAdapter · LeaderboardViewModel · ClientController · ServerController · GameRecordDao · PlayerDao · PlayerRepository · MatchHistoryRepository · Player · ServerPlayerEntity · ServerMatchRecord · LeaderboardEntryDto · LeaderboardEntry
 
@@ -2111,119 +2303,6 @@ ExposedMatchHistoryRepository()
 - *Bước 60: `getSessionPlayer()` đọc Room giống bước 6–15; vẽ gọn một mũi tên.*
 - *Mất kết nối (ngoại lệ 2a của S4): server không trả lời, màn giữ bảng tạm của khối opt.*
 
-### E3. Tuần tự (b) – Xem lịch sử đấu PvP
-
-**Lifeline:** Player (actor) · MenuFragment · PvPLobbyFragment · PvPLobbyViewModel · ClientController · ServerController · GameRecordDao · PlayerDao · MatchHistoryRepository · ServerMatchRecord · GameRecord · Player
-
-*(Cột "Loại mũi tên (công cụ VP)": xem chú thích ở mục C3.)*
-
-| # | Từ → Tới | Nhãn | Loại mũi tên (công cụ VP) | Ý nghĩa |
-|---|---|---|---|---|
-| 1 | Player (actor) → MenuFragment | click Người vs Người (cardPvp) | Call Message | Người chơi mở sảnh đối kháng |
-| 2 | MenuFragment → PvPLobbyFragment | gọi | Call Message | Mở sảnh đối kháng |
-| 3 | PvPLobbyFragment → PvPLobbyViewModel | gọi | Call Message | Nhờ PvPLobbyViewModel tải dữ liệu của sảnh: người chơi, danh sách online, lịch sử |
-| 4 | PvPLobbyViewModel ↺ | loadData() | Self Message | Tải dữ liệu của sảnh: người chơi, danh sách online, lịch sử |
-| 5 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 6 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 7 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc dòng người chơi theo id trong tblPlayer |
-| 8 | PlayerDao ↺ | getPlayerById() | Self Message | Đọc dòng người chơi theo id trong tblPlayer |
-| 9 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getPlayerById() về ClientController |
-| 10 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 11 | GameRecordDao ↺ | getRecordsForPlayer() | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 12 | GameRecordDao → GameRecord | gọi | Call Message | Đưa dữ liệu sang lớp GameRecord để đóng gói |
-| 13 | GameRecord ↺ | GameRecord() | Self Message | Đóng gói mỗi dòng tblGameRecord thành đối tượng GameRecord |
-| 14 | GameRecord → GameRecordDao | trả về | Reply Message | Trả đối tượng GameRecord vừa đóng gói về GameRecordDao |
-| 15 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của getRecordsForPlayer() về ClientController |
-| 16 | ClientController → Player | gọi | Call Message | Đưa dữ liệu sang lớp Player để đóng gói |
-| 17 | Player ↺ | Player() | Self Message | Đóng gói thông tin người chơi và lịch sử ván thành đối tượng Player |
-| 18 | Player → ClientController | trả về | Reply Message | Trả đối tượng Player vừa đóng gói về ClientController |
-| 19 | ClientController → PvPLobbyViewModel | trả về (lịch sử trên máy) | Reply Message | Trả về PvPLobbyViewModel: lịch sử trên máy |
-| 20 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tài khoản đã lưu), rồi làm mới danh sách người chơi, lịch sử và gửi các ván PvE chưa đồng bộ |
-| 21 | ClientController ↺ | connectSession() | Self Message | Bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tài khoản đã lưu), rồi làm mới danh sách người chơi, lịch sử và gửi các ván PvE chưa đồng bộ |
-| 22 | ClientController ↺ | fetchHistory() | Self Message | Gửi yêu cầu lấy lịch sử đấu của mình trên server |
-| 23 | ClientController → ServerController | gọi (HISTORY_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu lịch sử đấu của mình |
-| 24 | ServerController ↺ | handleHistoryRequest() | Self Message | Xử lý yêu cầu lịch sử đấu |
-| 25 | ServerController → MatchHistoryRepository | gọi | Call Message | Nhờ MatchHistoryRepository đọc lịch sử đấu của một người trong tblMatchHistory |
-| 26 | MatchHistoryRepository ↺ | getHistoryForPlayer() | Self Message | Đọc lịch sử đấu của một người trong tblMatchHistory |
-| 27 | MatchHistoryRepository → ServerMatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp ServerMatchRecord để đóng gói |
-| 28 | ServerMatchRecord ↺ | ServerMatchRecord() | Self Message | Đóng gói mỗi dòng tblMatchHistory thành đối tượng ServerMatchRecord |
-| 29 | ServerMatchRecord → MatchHistoryRepository | trả về | Reply Message | Trả đối tượng ServerMatchRecord vừa đóng gói về MatchHistoryRepository |
-| 30 | MatchHistoryRepository → ServerController | trả về | Reply Message | Trả kết quả của getHistoryForPlayer() về ServerController |
-| 31 | ServerController → ClientController | trả về (HISTORY_RESPONSE) | Reply Message (TCP) | Server gửi về lịch sử đấu của người chơi |
-| 32 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 33 | ClientController → GameRecord | gọi | Call Message | Đưa dữ liệu sang lớp GameRecord để đóng gói |
-| 34 | GameRecord ↺ | GameRecord() | Self Message | Đóng gói mỗi bản ghi lịch sử nhận từ server thành đối tượng GameRecord |
-| 35 | GameRecord → ClientController | trả về | Reply Message | Trả đối tượng GameRecord vừa đóng gói về ClientController |
-| 36 | ClientController → GameRecordDao | gọi (lưu lịch sử server vào máy) | Call Message | Nhờ GameRecordDao ghi các bản ghi lịch sử nhận từ server vào tblGameRecord (lưu lịch sử server vào máy) |
-| 37 | GameRecordDao ↺ | insertRecords() | Self Message | Ghi các bản ghi lịch sử nhận từ server vào tblGameRecord |
-| 38 | GameRecordDao ↺ | markRecordSynced() | Self Message | Đánh dấu ván PvE đã được server ghi (SYNCED) |
-| 39 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của insertRecords(), markRecordSynced() về ClientController |
-| 40 | ClientController → PvPLobbyViewModel | trả về (lịch sử server) | Reply Message | Trả về PvPLobbyViewModel: lịch sử server |
-| 41 | PvPLobbyViewModel → PvPLobbyFragment | trả về | Reply Message | Trả kết quả của loadData() về PvPLobbyFragment |
-| 42 | PvPLobbyFragment ↺ | renderHistoryList() | Self Message | Vẽ danh sách lịch sử đấu lên màn |
-| 43 | PvPLobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy sảnh đối kháng: số người online, thống kê PvP, danh sách người chơi, lịch sử |
-
-*Ghi chú (đúng như code chạy):*
-- *Bước 21: `connectSession()` còn gửi `ALL_PLAYERS_REQUEST` (danh sách online, vẽ ở C3).*
-- *Bước 41: PvPLobbyViewModel ghép lịch sử server với các trận PvP chỉ có trên máy (ngoại lệ 4b), bỏ trùng theo mã trận, mới nhất trước; phần ghép nằm trong khối `init` (không có tên hàm riêng). Khi lịch sử server về, ViewModel gọi lại `getSessionPlayer()` để làm mới.*
-
-### E3. Tuần tự (c) – Xem lịch sử đấu PvE
-
-**Lifeline:** Player (actor) · MenuFragment · PvELobbyFragment · PvELobbyViewModel · ClientController · ServerController · GameRecordDao · PlayerDao · MatchHistoryRepository · ServerMatchRecord · GameRecord · Player
-
-*(Cột "Loại mũi tên (công cụ VP)": xem chú thích ở mục C3.)*
-
-| # | Từ → Tới | Nhãn | Loại mũi tên (công cụ VP) | Ý nghĩa |
-|---|---|---|---|---|
-| 1 | Player (actor) → MenuFragment | click Chơi với Bot (cardPve) | Call Message | Người chơi mở màn chơi với bot |
-| 2 | MenuFragment → PvELobbyFragment | gọi | Call Message | Mở màn chơi với bot |
-| 3 | PvELobbyFragment → PvELobbyViewModel | gọi | Call Message | Nhờ PvELobbyViewModel tải người chơi, thống kê và lịch sử PvE |
-| 4 | PvELobbyViewModel ↺ | loadPlayer() | Self Message | Tải người chơi, thống kê và lịch sử PvE |
-| 5 | PvELobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 6 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 7 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc dòng người chơi theo id trong tblPlayer |
-| 8 | PlayerDao ↺ | getPlayerById() | Self Message | Đọc dòng người chơi theo id trong tblPlayer |
-| 9 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getPlayerById() về ClientController |
-| 10 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 11 | GameRecordDao ↺ | getRecordsForPlayer() | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 12 | GameRecordDao → GameRecord | gọi | Call Message | Đưa dữ liệu sang lớp GameRecord để đóng gói |
-| 13 | GameRecord ↺ | GameRecord() | Self Message | Đóng gói mỗi dòng tblGameRecord thành đối tượng GameRecord |
-| 14 | GameRecord → GameRecordDao | trả về | Reply Message | Trả đối tượng GameRecord vừa đóng gói về GameRecordDao |
-| 15 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của getRecordsForPlayer() về ClientController |
-| 16 | ClientController → Player | gọi | Call Message | Đưa dữ liệu sang lớp Player để đóng gói |
-| 17 | Player ↺ | Player() | Self Message | Đóng gói thông tin người chơi và lịch sử ván thành đối tượng Player |
-| 18 | Player → ClientController | trả về | Reply Message | Trả đối tượng Player vừa đóng gói về ClientController |
-| 19 | ClientController → PvELobbyViewModel | trả về (lịch sử trên máy, gồm cả ván PENDING) | Reply Message | Trả về PvELobbyViewModel: lịch sử trên máy, gồm cả ván PENDING |
-| 20 | PvELobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tài khoản đã lưu), rồi làm mới danh sách người chơi, lịch sử và gửi các ván PvE chưa đồng bộ |
-| 21 | ClientController ↺ | connectSession() | Self Message | Bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tài khoản đã lưu), rồi làm mới danh sách người chơi, lịch sử và gửi các ván PvE chưa đồng bộ |
-| 22 | ClientController ↺ | fetchHistory() | Self Message | Gửi yêu cầu lấy lịch sử đấu của mình trên server |
-| 23 | ClientController → ServerController | gọi (HISTORY_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu lịch sử đấu của mình |
-| 24 | ServerController ↺ | handleHistoryRequest() | Self Message | Xử lý yêu cầu lịch sử đấu |
-| 25 | ServerController → MatchHistoryRepository | gọi | Call Message | Nhờ MatchHistoryRepository đọc lịch sử đấu của một người trong tblMatchHistory |
-| 26 | MatchHistoryRepository ↺ | getHistoryForPlayer() | Self Message | Đọc lịch sử đấu của một người trong tblMatchHistory |
-| 27 | MatchHistoryRepository → ServerMatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp ServerMatchRecord để đóng gói |
-| 28 | ServerMatchRecord ↺ | ServerMatchRecord() | Self Message | Đóng gói mỗi dòng tblMatchHistory thành đối tượng ServerMatchRecord |
-| 29 | ServerMatchRecord → MatchHistoryRepository | trả về | Reply Message | Trả đối tượng ServerMatchRecord vừa đóng gói về MatchHistoryRepository |
-| 30 | MatchHistoryRepository → ServerController | trả về | Reply Message | Trả kết quả của getHistoryForPlayer() về ServerController |
-| 31 | ServerController → ClientController | trả về (HISTORY_RESPONSE) | Reply Message (TCP) | Server gửi về lịch sử đấu của người chơi |
-| 32 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 33 | ClientController → GameRecord | gọi | Call Message | Đưa dữ liệu sang lớp GameRecord để đóng gói |
-| 34 | GameRecord ↺ | GameRecord() | Self Message | Đóng gói mỗi bản ghi lịch sử nhận từ server thành đối tượng GameRecord |
-| 35 | GameRecord → ClientController | trả về | Reply Message | Trả đối tượng GameRecord vừa đóng gói về ClientController |
-| 36 | ClientController → GameRecordDao | gọi (lưu lịch sử server vào máy) | Call Message | Nhờ GameRecordDao ghi các bản ghi lịch sử nhận từ server vào tblGameRecord (lưu lịch sử server vào máy) |
-| 37 | GameRecordDao ↺ | insertRecords() | Self Message | Ghi các bản ghi lịch sử nhận từ server vào tblGameRecord |
-| 38 | GameRecordDao ↺ | markRecordSynced() | Self Message | Đánh dấu ván PvE đã được server ghi (SYNCED) |
-| 39 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của insertRecords(), markRecordSynced() về ClientController |
-| 40 | ClientController → PvELobbyViewModel | trả về (lịch sử server) | Reply Message | Trả về PvELobbyViewModel: lịch sử server |
-| 41 | PvELobbyViewModel ↺ | combineAndDeduplicatePvE() | Self Message | Ghép lịch sử PvE trên máy với lịch sử server, bỏ ván trùng |
-| 42 | PvELobbyViewModel → PvELobbyFragment | trả về | Reply Message | Trả kết quả của loadPlayer() về PvELobbyFragment |
-| 43 | PvELobbyFragment ↺ | renderHistoryList() | Self Message | Vẽ danh sách lịch sử đấu lên màn |
-| 44 | PvELobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy màn chơi với bot: chọn độ khó, thống kê và lịch sử PvE |
-
-*Ghi chú (đúng như code chạy):*
-- *Bước 21: `connectSession()` còn gửi `ALL_PLAYERS_REQUEST` và gửi lại các ván PvE chưa đồng bộ (`syncPendingPveMatches()`).*
-- *Bước 41: ván PvE được chấm và lưu trên máy trước rồi mới gửi lên server, nên màn PvE ghép lịch sử trên máy (bước 6–19) với lịch sử server bằng `combineAndDeduplicatePvE()`. Ván chưa gửi được (`syncStatus = PENDING`) vẫn hiện (ngoại lệ 6a của S4).*
-
 ---
 
 ## F. RÀ SOÁT THIẾT KẾ THEO CHECKLIST GIÁO TRÌNH (Bảng 6.4, mục 1–13)
@@ -2231,7 +2310,7 @@ ExposedMatchHistoryRepository()
 | Mục | Câu hỏi | Kết quả | Ở đâu trong tài liệu |
 |---|---|---|---|
 | 2 | Từng mô-đun được mô tả? | Y | Mỗi UC có giao diện, biểu đồ lớp, biểu đồ tuần tự (C, D, E) |
-| 3 | Mọi điều kiện ngoại lệ đã được xử lý? | Y | Ngoại lệ liệt kê ở S2–S4; nhánh **alt** trong biểu đồ tuần tự (ví dụ từ chối lời mời ở C3; khối opt bảng tạm khi chưa có dữ liệu server ở E3 (a)) |
+| 3 | Mọi điều kiện ngoại lệ đã được xử lý? | Y | Ngoại lệ liệt kê ở S2–S4; nhánh **alt** trong biểu đồ tuần tự (ví dụ từ chối lời mời ở C3; khối opt bảng tạm khi chưa có dữ liệu server ở E3) |
 | 4 | Thiết kế phù hợp hướng đối tượng? | Y | Tách View / Control / DAO / Entity; DAO server dạng interface có lớp cài đặt |
 | 9 | Các mô-đun độc lập nhau? | Y | Client và server chỉ trao đổi qua gói tin JSON trên TCP. Mỗi phía có đúng một lớp điều khiển chung (`ClientController`, `ServerController`); View / ViewModel không gọi thẳng socket hay DAO |
 | 10 | Bố cục màn hình giống mô tả trong đặc tả? | Y | C1, D1, E1 lấy từ file layout, khớp các bước trong S2–S4 |
@@ -2262,7 +2341,7 @@ Giáo trình làm ví dụ một **trang web chạy trên một máy, một CSDL
 
 | # | Câu hỏi | Đang làm | Nếu thầy / cô nói khác |
 |---|---|---|---|
-| 8 | Biểu đồ tuần tự dài (UC-03 có 183 thông điệp, 28 lifeline). Vẽ **1 hình** cho mỗi chức năng có được không, hay phải tách theo giai đoạn? | 1 hình cho UC-03, 1 hình cho UC-04; UC-06 có 2 chức năng (xem bảng xếp hạng, xem lịch sử đấu) nên vẽ riêng, xem lịch sử đấu chia PvP / PvE. | Tách UC-03, UC-04 thành 2 hình theo giai đoạn (vào trận / kết thúc trận). |
+| 8 | Biểu đồ tuần tự dài (UC-03 có 183 thông điệp, 28 lifeline). Vẽ **1 hình** cho mỗi chức năng có được không, hay phải tách theo giai đoạn? | 1 hình cho UC-03, 1 hình cho UC-04; 1 hình cho UC-06 (xem bảng xếp hạng). | Tách UC-03, UC-04 thành 2 hình theo giai đoạn (vào trận / kết thúc trận). |
 | 9 | Có cần vẽ **biểu đồ hoạt động** (bước 1 của mục 4.3.2) không? Yêu cầu chỉ ghi biểu đồ tuần tự. | Không vẽ. | Vẽ thêm 1 biểu đồ hoạt động cho mỗi chức năng. |
 | 10 | Kotlin `interface` (`GameOpponent`, `PlayerRepository`, `MatchHistoryRepository`) vẽ **generalization** (nét liền) hay **realization** (nét đứt)? | Generalization, giống Hình 4.1 và 4.4. | Đổi sang realization. |
 | 11 | **Lớp thống kê**: giáo trình cho lớp thống kê kế thừa thực thể (`TKSinhvien —▷ SinhvienKhoa`). Code để `LeaderboardEntryDto` giữ `id` người chơi. Vẽ aggregation như code có được không? | Aggregation theo code, có ghi chú (mục A). | Vẽ generalization (không còn khớp code), hoặc sửa code cho lớp thống kê kế thừa. |
@@ -2276,7 +2355,7 @@ Giáo trình làm ví dụ một **trang web chạy trên một máy, một CSDL
 
 ## Mẫu câu kịch bản v.3 (mỗi câu ứng với 1 mũi tên)
 
-Ví dụ cho bước 1–10 của E3(a):
+Ví dụ cho bước 1–10 của E3:
 1. Tại MenuFragment, Player (actor) click nút BXH.
 2. MenuFragment gọi LeaderboardFragment.
 3. LeaderboardFragment gọi lớp LeaderboardViewModel yêu cầu tải bảng xếp hạng.
@@ -2289,3 +2368,31 @@ Ví dụ cho bước 1–10 của E3(a):
 10. Hàm getLeaderboard() gọi lớp PlayerRepository.
 
 Các bước sau viết tiếp theo đúng mẫu đó, mỗi mũi tên một câu.
+
+---
+
+## H. VIỆC CẦN LÀM Ở MÁY NHÀ (dán nguyên mục này cho Claude)
+
+> Đây chỉ là **yêu cầu**, không phải cách làm. Tài liệu này được viết khi chưa có đủ source, nên tên lớp, tên hàm và số bước ở các mục trên có thể lệch với code thật. Hãy đọc source trước, tự đề xuất cách sửa cho mình duyệt rồi mới làm.
+
+### H1. Yêu cầu của đề và của thầy
+
+1. **Hệ thống có một server và nhiều client. Server lưu toàn bộ thông tin và dữ liệu.** Client không giữ CSDL riêng.
+2. **Không để lớp thực thể có cả ở server và client.** Mỗi lớp thực thể chỉ có một bản, client và server dùng chung.
+3. Mỗi chức năng vẽ **một** biểu đồ tuần tự, không tách hình.
+4. Bài cá nhân gồm 3 chức năng: **UC-03** thách đấu và chơi đối kháng, **UC-04** chơi với máy, **UC-06** xem bảng xếp hạng (xem lịch sử đấu không thuộc phần cá nhân).
+5. Luật thắng thua: **ai đoán đúng trước thì thắng ngay**; người hết 6 lượt mà chưa đúng thì chờ người kia; cả hai hết lượt thì hòa; bỏ cuộc hoặc mất kết nối thì thua.
+
+### H2. Cách làm việc
+
+- Sửa code cho đúng các yêu cầu ở H1, build và chạy được, rồi mới viết lại các phần báo cáo tương ứng trong file này.
+- Báo cáo phải lấy đúng từ code sau khi sửa: tên lớp, tên hàm, thuộc tính, thứ tự gọi.
+- Làm từng phần; xong mỗi phần thì dừng lại cho mình duyệt.
+- Giao diện (các màn hình) giữ nguyên.
+
+### H3. Phần tài liệu đã viết trên máy cơ quan (cần đối chiếu lại với source)
+
+- Mục **S1** viết theo giáo trình mục 3.1.2 (cả hệ thống + 3 chức năng cá nhân).
+- Mục **Lớp XML layout**: các file XML nối với lớp View.
+- UC-06 đã thu gọn còn xem bảng xếp hạng.
+- Các mục A, B, C, D, E, S2–S4 vẫn viết theo code cũ (client có CSDL riêng, thực thể tách hai bên), cần viết lại sau khi code đáp ứng H1.
