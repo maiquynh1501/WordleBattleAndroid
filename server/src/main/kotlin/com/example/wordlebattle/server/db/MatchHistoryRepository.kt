@@ -60,8 +60,8 @@ interface MatchHistoryRepository {
     fun getAllCompetitiveRecords(): List<ServerMatchRecord>
 }
 
-class ExposedMatchHistoryRepository : MatchHistoryRepository {
-    override fun recordMatch(record: ServerMatchRecord): Boolean = transaction {
+class ExposedMatchHistoryRepository : DAO(), MatchHistoryRepository {
+    override fun recordMatch(record: ServerMatchRecord): Boolean = transaction(con) {
         val exists = MatchHistoryTable.selectAll()
             .where { 
                 (MatchHistoryTable.id eq record.id) or 
@@ -90,7 +90,7 @@ class ExposedMatchHistoryRepository : MatchHistoryRepository {
         true
     }
 
-    override fun getHistoryForPlayer(playerId: String, username: String?): List<ServerMatchRecord> = transaction {
+    override fun getHistoryForPlayer(playerId: String, username: String?): List<ServerMatchRecord> = transaction(con) {
         val query = if (username != null && username != playerId) {
             MatchHistoryTable.selectAll()
                 .where { (MatchHistoryTable.playerId eq playerId) or (MatchHistoryTable.playerId eq username) }
@@ -103,7 +103,7 @@ class ExposedMatchHistoryRepository : MatchHistoryRepository {
             .distinctBy { if (it.matchId.isNotBlank()) it.matchId else it.id }
     }
 
-    override fun getAllCompetitiveRecords(): List<ServerMatchRecord> = transaction {
+    override fun getAllCompetitiveRecords(): List<ServerMatchRecord> = transaction(con) {
         MatchHistoryTable.selectAll()
             .where { (MatchHistoryTable.mode eq "pvp") or (MatchHistoryTable.mode eq "pve") }
             .orderBy(MatchHistoryTable.createdAt, SortOrder.DESC)

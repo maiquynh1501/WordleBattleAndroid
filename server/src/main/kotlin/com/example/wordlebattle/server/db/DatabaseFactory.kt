@@ -55,6 +55,10 @@ object DatabaseFactory {
         "Bot - Khó" to listOf("wordmaster", "quicktyper")
     )
 
+    // Connection shared by every DAO (see DAO.con); set once by init()
+    lateinit var database: Database
+        private set
+
     fun init(
         // AUTO_SERVER lets H2 Console / DBeaver open the same file while the game server is running
         jdbcUrl: String = System.getenv("DB_URL") ?: "jdbc:h2:file:./server_data/wordle_server_db;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE",
@@ -65,7 +69,7 @@ object DatabaseFactory {
         if (jdbcUrl.contains("file:") || (!jdbcUrl.contains(":mem:") && jdbcUrl.startsWith("jdbc:h2:"))) {
             java.io.File("server_data").mkdirs()
         }
-        Database.connect(
+        database = Database.connect(
             url = jdbcUrl,
             driver = driver,
             user = user,

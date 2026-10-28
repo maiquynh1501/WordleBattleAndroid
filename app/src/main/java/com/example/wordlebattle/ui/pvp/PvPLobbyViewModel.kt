@@ -56,6 +56,13 @@ class PvPLobbyViewModel(application: Application) : AndroidViewModel(application
             }
             return id
         }
+
+        /** Reason code why an invite to [target] must not be sent, or null if it may be sent. */
+        fun inviteBlockReason(target: OnlinePlayer?): String? = when (target?.status) {
+            "busy" -> "target_busy"
+            "offline" -> "target_offline"
+            else -> null
+        }
     }
 
     init {
@@ -119,16 +126,18 @@ class PvPLobbyViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun sendInvite(targetId: String) {
+    /**
+     * Sends the invite unless the latest online list already shows the target as unavailable
+     * (it may have changed while the confirm dialog was open).
+     * Returns null when the invite was sent, otherwise the same reason code the server uses in INVITE_RESULT.
+     */
+    fun sendInvite(targetId: String): String? {
         val target = onlinePlayers.value.find { it.id == targetId }
-        if (target != null && target.status != "idle") {
-            return
-        }
-        viewModelScope.launch {
-            _waitingTarget.value = target
-            _lobbyStatus.value = LobbyStatus.WAITING
-            controller.sendInvite(targetId)
-        }
+        inviteBlockReason(target)?.let { return it }
+        _waitingTarget.value = target
+        _lobbyStatus.value = LobbyStatus.WAITING
+        controller.sendInvite(targetId)
+        return null
     }
 
     fun cancelInvite() {

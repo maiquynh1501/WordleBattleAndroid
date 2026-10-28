@@ -47,8 +47,11 @@ class PvPLobbyFragment : Fragment() {
         setupListeners()
         childFragmentManager.setFragmentResultListener(ChallengeConfirmDialog.REQUEST_KEY, viewLifecycleOwner) { _, result ->
             val playerId = result.getString(ChallengeConfirmDialog.RESULT_PLAYER_ID) ?: return@setFragmentResultListener
-            showCustomToast("Đã gửi lời mời tới ${result.getString(ChallengeConfirmDialog.RESULT_USERNAME)}...")
-            viewModel.sendInvite(playerId)
+            val failReason = viewModel.sendInvite(playerId)
+            showCustomToast(
+                if (failReason == null) "Đã gửi lời mời tới ${result.getString(ChallengeConfirmDialog.RESULT_USERNAME)}..."
+                else inviteReasonText(failReason)
+            )
         }
         observeViewModel()
     }
@@ -157,17 +160,7 @@ class PvPLobbyFragment : Fragment() {
                 launch {
                     viewModel.inviteResult.collect { result ->
                         if (!result.accepted) {
-                            val reasonText = when (result.reason) {
-                                "target_busy" -> "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)."
-                                "target_not_available" -> "Đối thủ hiện không sẵn sàng nhận lời mời."
-                                "target_offline" -> "Đối thủ đã offline."
-                                "target_disconnected" -> "Đối thủ đã ngắt kết nối."
-                                "rejected" -> "Đối thủ đã từ chối lời mời."
-                                "timeout" -> "Hết thời gian chờ phản hồi."
-                                "cancelled" -> "Lời mời đã bị hủy."
-                                else -> "Không thể bắt đầu thách đấu (${result.reason ?: ""})"
-                            }
-                            showCustomToast(reasonText)
+                            showCustomToast(inviteReasonText(result.reason))
                             viewModel.resetStatus()
                         }
                     }
@@ -176,6 +169,17 @@ class PvPLobbyFragment : Fragment() {
         }
     }
 
+
+    private fun inviteReasonText(reason: String?): String = when (reason) {
+        "target_busy" -> "Đối thủ đang bận (trong trận đấu hoặc xem kết quả)."
+        "target_not_available" -> "Đối thủ hiện không sẵn sàng nhận lời mời."
+        "target_offline" -> "Đối thủ đã offline."
+        "target_disconnected" -> "Đối thủ đã ngắt kết nối."
+        "rejected" -> "Đối thủ đã từ chối lời mời."
+        "timeout" -> "Hết thời gian chờ phản hồi."
+        "cancelled" -> "Lời mời đã bị hủy."
+        else -> "Không thể bắt đầu thách đấu (${reason ?: ""})"
+    }
 
     private fun showChallengeConfirmDialog(player: OnlinePlayer) {
         if (viewModel.lobbyStatus.value != LobbyStatus.IDLE) return

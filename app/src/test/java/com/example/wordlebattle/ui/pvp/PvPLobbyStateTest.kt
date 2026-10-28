@@ -79,6 +79,19 @@ class PvPLobbyStateTest {
     }
 
     @Test
+    fun testInviteBlockedWhenTargetBecameBusyOrOffline() {
+        // The target was idle when the confirm dialog opened, then the online list changed
+        val busy = OnlinePlayer(id = "p1", username = "Alice", totalScore = 2.0, pvpScore = 2.0, status = "busy")
+        val offline = busy.copy(status = "offline")
+        val idle = busy.copy(status = "idle")
+        assertEquals("target_busy", PvPLobbyViewModel.inviteBlockReason(busy))
+        assertEquals("target_offline", PvPLobbyViewModel.inviteBlockReason(offline))
+        assertNull(PvPLobbyViewModel.inviteBlockReason(idle))
+        // Unknown target: let the server decide
+        assertNull(PvPLobbyViewModel.inviteBlockReason(null))
+    }
+
+    @Test
     fun testLobbyButtonState_Busy() {
         val busyPlayer = OnlinePlayer(id = "p4", username = "David", totalScore = 5.0, pvpScore = 5.0, status = "busy")
         val (text, enabled) = determineButtonState(busyPlayer, LobbyStatus.IDLE, null)
