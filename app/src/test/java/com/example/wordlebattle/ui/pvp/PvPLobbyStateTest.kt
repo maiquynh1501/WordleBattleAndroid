@@ -1,6 +1,6 @@
 package com.example.wordlebattle.ui.pvp
 
-import com.example.wordlebattle.data.model.OnlinePlayer
+import com.example.wordlebattle.shared.model.OnlinePlayer
 import org.junit.Assert.*
 import org.junit.Test
 

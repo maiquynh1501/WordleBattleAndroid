@@ -1,13 +1,14 @@
 package com.example.wordlebattle.server.match
 
+import com.example.wordlebattle.shared.model.Player
 import com.example.wordlebattle.server.controller.ServerController
-import com.example.wordlebattle.server.auth.LoginRequestPayload
-import com.example.wordlebattle.server.auth.LoginResponsePayload
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.LoginResponsePayload
 import com.example.wordlebattle.server.db.DatabaseFactory
 import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
 import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.protocol.*
+import com.example.wordlebattle.shared.protocol.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -182,6 +183,43 @@ class ScoreAndHistoryAuditTest {
         assertEquals("Bot - Khó", record.opponentUsername)
         assertEquals(3, record.opponentGuesses)
         assertEquals("CRANE", record.secretWord)
+
+        client.close()
+    }
+
+    @Test
+    fun testPracticeResult_StoredInHistory_NeverScored_AckCarriesScores() {
+        playerRepository.createPlayer("DanPractice", "pass123", pvpScore = 2.0, pveScore = 1.0)
+
+        val client = connectClient(testServer!!.port)
+        sendJson(client, "LOGIN", LoginRequestPayload("DanPractice", "pass123"))
+        val loginResp = json.decodeFromString<LoginResponsePayload>(readMessageUntil(client, "LOGIN_RESPONSE")!!.payload)
+        assertTrue(loginResp.success)
+
+        val matchId = UUID.randomUUID().toString()
+        sendJson(client, "PVE_MATCH_RESULT", PveMatchResultPayload(
+            result = "win",
+            guesses = 3,
+            timeSeconds = 40.0,
+            opponentId = "",
+            opponentUsername = "Luyện tập",
+            secretWord = "PLANT",
+            matchId = matchId,
+            mode = "practice"
+        ))
+        val ack = json.decodeFromString<PveMatchResultAckPayload>(readMessageUntil(client, "PVE_MATCH_RESULT_ACK")!!.payload)
+        assertTrue(ack.success)
+        assertEquals("Ack carries the unchanged total", 3.0, ack.totalScore!!, 0.001)
+
+        val dan = playerRepository.findByUsername("DanPractice")!!
+        assertEquals("Practice never changes the PvP score", 2.0, dan.pvpScore, 0.001)
+        assertEquals("Practice never changes the PvE score", 1.0, dan.pveScore, 0.001)
+
+        val record = matchHistoryRepository.getHistoryForPlayer(loginResp.playerId!!).single { it.matchId == matchId }
+        assertEquals("practice", record.mode)
+        assertEquals("A practice win is worth 0 points", 0.0, record.score, 0.001)
+        assertTrue("Practice games are not counted in the leaderboard",
+            matchHistoryRepository.getAllCompetitiveRecords().none { it.matchId == matchId })
 
         client.close()
     }

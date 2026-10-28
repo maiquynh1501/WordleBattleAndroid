@@ -12,8 +12,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.NavHostFragment
-import com.example.wordlebattle.data.network.GameStartPayload
-import com.example.wordlebattle.data.network.ReceiveInvitePayload
+import com.example.wordlebattle.shared.protocol.GameStartPayload
+import com.example.wordlebattle.shared.protocol.ReceiveInvitePayload
 import com.example.wordlebattle.ui.game.GameFragment
 import com.example.wordlebattle.ui.pvp.IncomingInviteDialog
 import androidx.fragment.app.DialogFragment

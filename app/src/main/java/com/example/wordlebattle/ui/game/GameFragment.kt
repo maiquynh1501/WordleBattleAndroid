@@ -12,11 +12,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.wordlebattle.R
-import com.example.wordlebattle.data.model.BotPlayer
-import com.example.wordlebattle.data.model.GameOpponent
+import com.example.wordlebattle.shared.model.BotPlayer
+import com.example.wordlebattle.shared.model.GameOpponent
 import com.example.wordlebattle.data.model.GameType
-import com.example.wordlebattle.data.model.OnlinePlayer
-import com.example.wordlebattle.data.model.SkillLevel
+import com.example.wordlebattle.shared.model.OnlinePlayer
+import com.example.wordlebattle.shared.model.SkillLevel
 import com.example.wordlebattle.databinding.FragmentGameBinding
 import android.widget.LinearLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder

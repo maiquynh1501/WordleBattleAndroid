@@ -16,8 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.wordlebattle.R
-import com.example.wordlebattle.data.model.GameRecord
-import com.example.wordlebattle.data.model.SkillLevel
+import com.example.wordlebattle.shared.model.MatchRecord
+import com.example.wordlebattle.shared.model.SkillLevel
 import com.example.wordlebattle.databinding.FragmentPveLobbyBinding
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -124,7 +124,7 @@ class PvELobbyFragment : Fragment() {
         }
     }
 
-    private fun renderHistoryList(history: List<GameRecord>) {
+    private fun renderHistoryList(history: List<MatchRecord>) {
         binding.layoutHistoryList.removeAllViews()
         if (history.isEmpty()) {
             val emptyView = TextView(requireContext()).apply {
@@ -170,7 +170,7 @@ class PvELobbyFragment : Fragment() {
                 setPadding(12, 4, 12, 4)
             }
 
-            val botLabel = formatBotOpponentLabel(rec.opponentSkillLevel, rec.opponentUsername)
+            val botLabel = formatBotOpponentLabel(null, rec.opponentUsername)
             val detailText = TextView(requireContext()).apply {
                 text = "$botLabel${if (rec.myGuesses > 0) " · ${rec.myGuesses} lượt" else ""}"
                 setTextColor(ContextCompat.getColor(requireContext(), R.color.text_slate_400))

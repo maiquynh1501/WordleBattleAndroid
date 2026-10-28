@@ -1,6 +1,18 @@
 package com.example.wordlebattle.data.network
 
-import com.example.wordlebattle.data.model.OnlinePlayer
+import com.example.wordlebattle.shared.protocol.CancelRematchPayload
+import com.example.wordlebattle.shared.protocol.LeaveMatchPayload
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.Message
+import com.example.wordlebattle.shared.protocol.PveMatchResultPayload
+import com.example.wordlebattle.shared.protocol.RematchRequestPayload
+import com.example.wordlebattle.shared.protocol.RematchResponsePayload
+import com.example.wordlebattle.shared.protocol.RematchResultPayload
+import com.example.wordlebattle.shared.protocol.RespondInvitePayload
+import com.example.wordlebattle.shared.protocol.SendInvitePayload
+import com.example.wordlebattle.shared.protocol.SubmitGuessPayload
+import com.example.wordlebattle.shared.protocol.UpdateScorePayload
+import com.example.wordlebattle.shared.model.OnlinePlayer
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -76,7 +88,7 @@ class ScoreAuditClientTest {
             }
         """.trimIndent()
 
-        val dto = json.decodeFromString<OnlinePlayerDto>(jsonStr)
+        val dto = json.decodeFromString<OnlinePlayer>(jsonStr)
         assertEquals("p2", dto.id)
         assertEquals("OpponentPro", dto.username)
         assertEquals(7.5, dto.totalScore, 0.001)
@@ -106,7 +118,7 @@ class ScoreAuditClientTest {
             }
         """.trimIndent()
 
-        val dto = json.decodeFromString<OnlinePlayerDto>(legacyJsonStr)
+        val dto = json.decodeFromString<OnlinePlayer>(legacyJsonStr)
         assertEquals(3.0, dto.totalScore, 0.001)
         assertEquals(0.0, dto.pvpScore, 0.001)
     }

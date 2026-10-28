@@ -1,13 +1,15 @@
 package com.example.wordlebattle.server.presence
 
+import com.example.wordlebattle.shared.model.Player
+import com.example.wordlebattle.shared.protocol.AllPlayersResponsePayload
 import com.example.wordlebattle.server.controller.ServerController
-import com.example.wordlebattle.server.auth.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
 import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.protocol.Message
-import com.example.wordlebattle.server.protocol.OnlinePlayerDto
-import com.example.wordlebattle.server.protocol.OnlinePlayersUpdatePayload
+import com.example.wordlebattle.shared.protocol.Message
+import com.example.wordlebattle.shared.model.OnlinePlayer
+import com.example.wordlebattle.shared.protocol.OnlinePlayersUpdatePayload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -336,12 +338,12 @@ class PresenceServerTest {
     @Test
     fun test8_OnlinePlayerResponseExcludesPasswordFields() {
         // TEST 8: Online player response không chứa: password, password_hash
-        val fields = OnlinePlayerDto::class.java.declaredFields.map { it.name }
-        assertFalse("OnlinePlayerDto must not contain password field", fields.contains("password"))
-        assertFalse("OnlinePlayerDto must not contain passwordHash field", fields.contains("passwordHash"))
-        assertFalse("OnlinePlayerDto must not contain password_hash field", fields.contains("password_hash"))
+        val fields = OnlinePlayer::class.java.declaredFields.map { it.name }
+        assertFalse("OnlinePlayer must not contain password field", fields.contains("password"))
+        assertFalse("OnlinePlayer must not contain passwordHash field", fields.contains("passwordHash"))
+        assertFalse("OnlinePlayer must not contain password_hash field", fields.contains("password_hash"))
 
-        val dto = OnlinePlayerDto(id = "test-id", username = "tester", totalScore = 15.0, status = "idle")
+        val dto = OnlinePlayer(id = "test-id", username = "tester", totalScore = 15.0, status = "idle")
         val payload = OnlinePlayersUpdatePayload(listOf(dto))
         val rawJson = json.encodeToString(payload)
 
@@ -370,7 +372,7 @@ class PresenceServerTest {
         val respMsg = json.decodeFromString<Message>(respLine!!)
         assertEquals("ALL_PLAYERS_RESPONSE", respMsg.type)
 
-        val payload = json.decodeFromString<com.example.wordlebattle.server.protocol.AllPlayersResponsePayload>(respMsg.payload)
+        val payload = json.decodeFromString<com.example.wordlebattle.shared.protocol.AllPlayersResponsePayload>(respMsg.payload)
         assertEquals(2, payload.players.size)
 
         val aliceDto = payload.players.find { it.username == "alice" }

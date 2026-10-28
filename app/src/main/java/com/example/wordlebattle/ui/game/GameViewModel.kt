@@ -1,17 +1,17 @@
 package com.example.wordlebattle.ui.game
 
+import com.example.wordlebattle.shared.protocol.*
 import com.example.wordlebattle.data.controller.ClientController
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.wordlebattle.data.dictionary.WordleDictionary
-import com.example.wordlebattle.data.model.BotPlayer
-import com.example.wordlebattle.data.model.GameOpponent
-import com.example.wordlebattle.data.model.GameRecord
+import com.example.wordlebattle.shared.model.BotPlayer
+import com.example.wordlebattle.shared.model.GameOpponent
 import com.example.wordlebattle.data.model.GameType
 import com.example.wordlebattle.data.dictionary.GuessResult
-import com.example.wordlebattle.data.model.Player
-import com.example.wordlebattle.data.model.SkillLevel
+import com.example.wordlebattle.shared.model.Player
+import com.example.wordlebattle.shared.model.SkillLevel
 import com.example.wordlebattle.data.model.TileStatus
 import com.example.wordlebattle.data.network.*
 import kotlinx.coroutines.Job
@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.util.UUID
-import kotlin.math.abs
 import kotlin.random.Random
 
 data class GameResultData(
@@ -585,7 +584,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 } else if (gameType == GameType.PRACTICE) {
                     if (myG > 0) "me" else "opponent"
                 } else {
-                    determineWinner(myG, myT, oppG, oppT)
+                    determineWinner(myG, oppG)
                 }
                 saveResultAndFinalize(winner, myG, myT, oppG, oppT)
             }
@@ -615,35 +614,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val winner = if (gameType == GameType.PRACTICE) {
             if (myG > 0) "me" else "opponent"
         } else {
-            determineWinner(myG, myT, oppG, oppT)
+            determineWinner(myG, oppG)
         }
 
         saveResultAndFinalize(winner, myG, myT, oppG, oppT)
     }
 
-    private fun determineWinner(myG: Int, myT: Double, oppG: Int, oppT: Double): String {
-        val mySolved = myG > 0
-        val oppSolved = oppG > 0
-
-        return when {
-            mySolved && !oppSolved -> "me"
-            !mySolved && oppSolved -> "opponent"
-            !mySolved && !oppSolved -> "draw"
-            else -> {
-                when {
-                    myG < oppG -> "me"
-                    myG > oppG -> "opponent"
-                    else -> {
-                        val diff = abs(myT - oppT)
-                        when {
-                            diff < 0.5 -> "draw"
-                            myT < oppT -> "me"
-                            else -> "opponent"
-                        }
-                    }
-                }
-            }
-        }
+    /**
+     * The game stops at the first correct guess (checkResolution), so at most one side has solved the word:
+     * that side wins; if neither solved it within 6 guesses, it is a draw.
+     */
+    private fun determineWinner(myG: Int, oppG: Int): String = when {
+        myG > 0 -> "me"
+        oppG > 0 -> "opponent"
+        else -> "draw"
     }
 
     private fun saveResultAndFinalize(
@@ -655,15 +639,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         serverTotalScore: Double? = null
     ) {
         if (resultFinalized) {
-            // Already finalized; if an authoritative serverTotalScore arrives subsequently, update score only
+            // Already finalized; a later authoritative PvP total only updates the displayed score
             if (serverTotalScore != null && gameType == GameType.PVP) {
-                viewModelScope.launch {
-                    val p = _playerState.value ?: controller.getSessionPlayer()
-                    if (p != null) {
-                        controller.syncServerScore(p.username, serverTotalScore)
-                        _playerState.value = p.copy(totalScore = serverTotalScore)
-                    }
-                }
+                controller.updateSelfScore(serverTotalScore)
+                _playerState.value = controller.getSessionPlayer()
             }
             return
         }
@@ -679,58 +658,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             else -> 0.0
         }
         val currentMatchId = matchId ?: java.util.UUID.randomUUID().toString().also { matchId = it }
+        val result = if (winner == "me") "win" else if (winner == "draw") "draw" else "loss"
 
-        viewModelScope.launch {
-            var player = _playerState.value
-            if (player == null) {
-                player = controller.getSessionPlayer()
-                _playerState.value = player
-            }
-            if (player != null) {
-                val recordId = "$currentMatchId-${player.id}"
-                val record = GameRecord(
-                    id = recordId,
-                    playerId = player.id,
-                    opponentId = opponent?.id ?: "",
-                    opponentUsername = opponent?.username ?: (if (gameType == GameType.PRACTICE) "Luyện tập" else "Đối thủ"),
-                    opponentTotalScore = opponent?.totalScore ?: 0.0,
-                    result = if (winner == "me") "win" else if (winner == "draw") "draw" else "loss",
-                    score = score,
-                    myGuesses = if (myG > 0) myG else 6,
-                    opponentGuesses = if (oppG > 0) oppG else 6,
-                    myTime = myT,
-                    opponentTime = oppT,
-                    date = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()),
-                    mode = gameType.toGameMode().toValue(),
-                    opponentSkillLevel = (opponent as? BotPlayer)?.skillLevel?.name?.lowercase()
-                        ?: ClientController.getDifficultyForBot(opponent?.username)?.name?.lowercase()
-                        ?: "none",
-                    syncStatus = if (gameType == GameType.PVE) "PENDING" else "SYNCED"
-                )
-                val authoritativeScore = if (gameType == GameType.PVP && serverTotalScore != null) {
-                    serverTotalScore
-                } else {
-                    null
-                }
-                val updated = controller.saveGameResult(player, record, authoritativeScore)
-                _playerState.value = updated
-
-                val pvp = updated.pvpScore
-                if (gameType == GameType.PVE) {
-                    val pveResult = if (winner == "me") "win" else if (winner == "draw") "draw" else "loss"
-                    controller.sendPveMatchResult(
-                        result = pveResult,
-                        guesses = myG,
-                        timeSeconds = myT,
-                        opponentId = opponent?.id ?: "bot",
-                        opponentUsername = opponent?.username ?: "Bot",
-                        opponentGuesses = record.opponentGuesses,
-                        secretWord = secretWord,
-                        matchId = currentMatchId
-                    )
-                } else if (gameType == GameType.PVP) {
-                    controller.updateSelfScore(updated.totalScore)
-                }
+        if (gameType == GameType.PVP) {
+            // The server already stored this match and both scores (MATCH_END): just show the new data
+            if (serverTotalScore != null) controller.updateSelfScore(serverTotalScore)
+            _playerState.value = controller.getSessionPlayer()
+            controller.fetchHistory()
+        } else {
+            // PvE / practice are played on the device; the server stores the result (and scores PvE)
+            val saved = controller.sendGameResult(
+                mode = if (gameType == GameType.PVE) "pve" else "practice",
+                result = result,
+                guesses = myG,
+                timeSeconds = myT,
+                opponentId = opponent?.id ?: "",
+                opponentUsername = opponent?.username ?: "Luyện tập",
+                opponentGuesses = if (oppG > 0) oppG else 6,
+                secretWord = secretWord,
+                matchId = currentMatchId
+            )
+            if (!saved) {
+                errorMsg.value = "Chưa kết nối server, kết quả không được lưu."
             }
         }
 

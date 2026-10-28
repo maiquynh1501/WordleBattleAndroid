@@ -15,8 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.wordlebattle.R
-import com.example.wordlebattle.data.model.GameRecord
-import com.example.wordlebattle.data.model.OnlinePlayer
+import com.example.wordlebattle.shared.model.MatchRecord
+import com.example.wordlebattle.shared.model.OnlinePlayer
 import com.example.wordlebattle.data.network.ConnectionStatus
 import com.example.wordlebattle.databinding.FragmentPvpLobbyBinding
 import kotlinx.coroutines.Job
@@ -87,7 +87,7 @@ class PvPLobbyFragment : Fragment() {
                         val wins = pvpHistory.filter { it.result == "win" }
                         val serverPvp = viewModel.controller.selfPvpScore.value
                         val player = viewModel.playerState.value
-                        val pvpScore = serverPvp ?: if (player?.isScoreSynced == true) player.pvpScore else null
+                        val pvpScore = serverPvp ?: player?.pvpScore
 
                         binding.tvStatGames.text = pvpHistory.size.toString()
                         binding.tvStatWins.text = wins.size.toString()
@@ -108,14 +108,14 @@ class PvPLobbyFragment : Fragment() {
                             binding.tvStatScore.text = String.format(Locale.US, "%.1f", serverPvp)
                         } else {
                             val player = viewModel.playerState.value
-                            binding.tvStatScore.text = if (player?.isScoreSynced == true) String.format(Locale.US, "%.1f", player.pvpScore) else "--"
+                            binding.tvStatScore.text = if (player != null) String.format(Locale.US, "%.1f", player.pvpScore) else "--"
                         }
                     }
                 }
                 launch {
                     viewModel.playerState.collect { player ->
                         if (viewModel.controller.selfPvpScore.value == null) {
-                            binding.tvStatScore.text = if (player?.isScoreSynced == true) String.format(Locale.US, "%.1f", player.pvpScore) else "--"
+                            binding.tvStatScore.text = if (player != null) String.format(Locale.US, "%.1f", player.pvpScore) else "--"
                         }
                     }
                 }
@@ -324,7 +324,7 @@ class PvPLobbyFragment : Fragment() {
         }
     }
 
-    private fun renderHistoryList(history: List<GameRecord>) {
+    private fun renderHistoryList(history: List<MatchRecord>) {
         binding.layoutHistoryList.removeAllViews()
         if (history.isEmpty()) {
             val emptyView = TextView(requireContext()).apply {

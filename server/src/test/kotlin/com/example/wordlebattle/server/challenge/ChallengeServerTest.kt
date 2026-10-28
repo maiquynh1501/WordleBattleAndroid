@@ -1,11 +1,11 @@
 package com.example.wordlebattle.server.challenge
 
 import com.example.wordlebattle.server.controller.ServerController
-import com.example.wordlebattle.server.auth.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
 import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.protocol.*
+import com.example.wordlebattle.shared.protocol.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

@@ -14,8 +14,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.wordlebattle.R
-import com.example.wordlebattle.data.model.GameRecord
+import com.example.wordlebattle.shared.model.MatchRecord
 import com.example.wordlebattle.databinding.FragmentSingleLobbyBinding
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -60,9 +61,9 @@ class SingleLobbyFragment : Fragment() {
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.playerState.collect { player ->
+                combine(viewModel.playerState, viewModel.history) { p, h -> p to h }.collect { (player, all) ->
                     if (player != null) {
-                        val history = player.gameHistory.filter { it.mode == "practice" || it.mode == "singleplayer" }
+                        val history = all.filter { it.mode == "practice" }
                         val wins = history.filter { it.result == "win" }
                         val bestTime = if (wins.isNotEmpty()) wins.minOf { it.myTime } else null
 
@@ -97,7 +98,7 @@ class SingleLobbyFragment : Fragment() {
         }
     }
 
-    private fun renderHistoryList(history: List<GameRecord>) {
+    private fun renderHistoryList(history: List<MatchRecord>) {
         binding.layoutHistoryList.removeAllViews()
         if (history.isEmpty()) {
             val emptyView = TextView(requireContext()).apply {

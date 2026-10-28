@@ -1,6 +1,6 @@
 package com.example.wordlebattle.server.db
 
-import com.example.wordlebattle.server.model.ServerMatchRecord
+import com.example.wordlebattle.shared.model.MatchRecord
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.insert
@@ -19,7 +19,7 @@ private fun formatDate(createdAt: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(createdAt))
 
 interface MatchHistoryRepository {
-    fun recordMatch(record: ServerMatchRecord): Boolean
+    fun recordMatch(record: MatchRecord): Boolean
     fun recordMatch(
         matchId: String,
         playerId: String,
@@ -37,7 +37,7 @@ interface MatchHistoryRepository {
         date: String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()),
         createdAt: Long = System.currentTimeMillis()
     ): Boolean = recordMatch(
-        ServerMatchRecord(
+        MatchRecord(
             id = "$matchId-$playerId",
             matchId = matchId,
             playerId = playerId,
@@ -56,12 +56,12 @@ interface MatchHistoryRepository {
             date = date
         )
     )
-    fun getHistoryForPlayer(playerId: String, username: String? = null): List<ServerMatchRecord>
-    fun getAllCompetitiveRecords(): List<ServerMatchRecord>
+    fun getHistoryForPlayer(playerId: String, username: String? = null): List<MatchRecord>
+    fun getAllCompetitiveRecords(): List<MatchRecord>
 }
 
 class ExposedMatchHistoryRepository : DAO(), MatchHistoryRepository {
-    override fun recordMatch(record: ServerMatchRecord): Boolean = transaction(con) {
+    override fun recordMatch(record: MatchRecord): Boolean = transaction(con) {
         val exists = MatchHistoryTable.selectAll()
             .where { 
                 (MatchHistoryTable.id eq record.id) or 
@@ -90,7 +90,7 @@ class ExposedMatchHistoryRepository : DAO(), MatchHistoryRepository {
         true
     }
 
-    override fun getHistoryForPlayer(playerId: String, username: String?): List<ServerMatchRecord> = transaction(con) {
+    override fun getHistoryForPlayer(playerId: String, username: String?): List<MatchRecord> = transaction(con) {
         val query = if (username != null && username != playerId) {
             MatchHistoryTable.selectAll()
                 .where { (MatchHistoryTable.playerId eq playerId) or (MatchHistoryTable.playerId eq username) }
@@ -103,15 +103,15 @@ class ExposedMatchHistoryRepository : DAO(), MatchHistoryRepository {
             .distinctBy { if (it.matchId.isNotBlank()) it.matchId else it.id }
     }
 
-    override fun getAllCompetitiveRecords(): List<ServerMatchRecord> = transaction(con) {
+    override fun getAllCompetitiveRecords(): List<MatchRecord> = transaction(con) {
         MatchHistoryTable.selectAll()
             .where { (MatchHistoryTable.mode eq "pvp") or (MatchHistoryTable.mode eq "pve") }
             .orderBy(MatchHistoryTable.createdAt, SortOrder.DESC)
             .map { mapRow(it) }
     }
 
-    private fun mapRow(it: org.jetbrains.exposed.sql.ResultRow): ServerMatchRecord {
-        return ServerMatchRecord(
+    private fun mapRow(it: org.jetbrains.exposed.sql.ResultRow): MatchRecord {
+        return MatchRecord(
             id = it[MatchHistoryTable.id],
             matchId = it[MatchHistoryTable.matchId],
             playerId = it[MatchHistoryTable.playerId],
@@ -119,7 +119,8 @@ class ExposedMatchHistoryRepository : DAO(), MatchHistoryRepository {
             opponentUsername = it[MatchHistoryTable.opponentUsername],
             opponentTotalScore = it[MatchHistoryTable.opponentTotalScore],
             result = it[MatchHistoryTable.result],
-            score = scoreForResult(it[MatchHistoryTable.result]),
+            // Practice games are never scored
+            score = if (it[MatchHistoryTable.mode] == "practice") 0.0 else scoreForResult(it[MatchHistoryTable.result]),
             myGuesses = it[MatchHistoryTable.myGuesses],
             opponentGuesses = it[MatchHistoryTable.opponentGuesses],
             myTime = it[MatchHistoryTable.myTime],

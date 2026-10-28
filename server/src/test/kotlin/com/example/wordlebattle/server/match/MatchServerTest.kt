@@ -1,16 +1,17 @@
 package com.example.wordlebattle.server.match
 
+import com.example.wordlebattle.shared.model.Player
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.model.PlayerSession
 import com.example.wordlebattle.server.model.MatchStatus
 import com.example.wordlebattle.server.model.MatchSession
-import com.example.wordlebattle.server.auth.LoginRequestPayload
-import com.example.wordlebattle.server.auth.LoginResponsePayload
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.LoginResponsePayload
 import com.example.wordlebattle.server.db.DatabaseFactory
 import com.example.wordlebattle.server.db.ExposedPlayerRepository
 import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
 import com.example.wordlebattle.server.network.ClientConnection
-import com.example.wordlebattle.server.protocol.*
+import com.example.wordlebattle.shared.protocol.*
 import org.jetbrains.exposed.sql.insert
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1798,13 +1799,13 @@ class MatchServerTest {
         // Alice completes PvE with "win" -> Server calculates delta +1.0 (pveScore becomes 3.0, total becomes 6.5)
         val pveResultMsg = Message(
             type = "PVE_MATCH_RESULT",
-            payload = json.encodeToString(com.example.wordlebattle.server.protocol.PveMatchResultPayload(result = "win"))
+            payload = json.encodeToString(com.example.wordlebattle.shared.protocol.PveMatchResultPayload(result = "win"))
         )
         clientA.send(json.encodeToString(pveResultMsg))
 
         // Bob receives updated ONLINE_PLAYERS_UPDATE in real time with Alice having 6.5
         val updateForB = readMessageUntil(clientB, "ONLINE_PLAYERS_UPDATE", maxAttempts = 10)!!
-        val list = json.decodeFromString<com.example.wordlebattle.server.protocol.OnlinePlayersUpdatePayload>(updateForB.payload)
+        val list = json.decodeFromString<com.example.wordlebattle.shared.protocol.OnlinePlayersUpdatePayload>(updateForB.payload)
         val aliceEntry2 = list.players.find { it.username == "alice_sync" }
         assertNotNull(aliceEntry2)
         assertEquals(6.5, aliceEntry2!!.totalScore, 0.001)
@@ -1931,7 +1932,7 @@ class MatchServerTest {
         // Draw -> Server adds +0.5
         val drawMsg = Message(
             type = "PVE_MATCH_RESULT",
-            payload = json.encodeToString(com.example.wordlebattle.server.protocol.PveMatchResultPayload(result = "draw"))
+            payload = json.encodeToString(com.example.wordlebattle.shared.protocol.PveMatchResultPayload(result = "draw"))
         )
         client.send(json.encodeToString(drawMsg))
         Thread.sleep(100)
@@ -1943,7 +1944,7 @@ class MatchServerTest {
         // Loss -> Server adds 0.0
         val lossMsg = Message(
             type = "PVE_MATCH_RESULT",
-            payload = json.encodeToString(com.example.wordlebattle.server.protocol.PveMatchResultPayload(result = "loss"))
+            payload = json.encodeToString(com.example.wordlebattle.shared.protocol.PveMatchResultPayload(result = "loss"))
         )
         client.send(json.encodeToString(lossMsg))
         Thread.sleep(100)

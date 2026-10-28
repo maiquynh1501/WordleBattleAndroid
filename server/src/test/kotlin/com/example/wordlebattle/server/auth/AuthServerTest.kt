@@ -1,5 +1,8 @@
 package com.example.wordlebattle.server.auth
 
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.LoginResponsePayload
+import com.example.wordlebattle.shared.protocol.RegisterRequestPayload
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.db.DatabaseFactory
 import com.example.wordlebattle.server.db.ExposedPlayerRepository

@@ -3,21 +3,17 @@ package com.example.wordlebattle.ui.practice
 import com.example.wordlebattle.data.controller.ClientController
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import com.example.wordlebattle.data.model.Player
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.example.wordlebattle.shared.model.MatchRecord
+import com.example.wordlebattle.shared.model.Player
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 class SingleLobbyViewModel(application: Application) : AndroidViewModel(application) {
     private val controller = ClientController.getInstance(application)
 
-    private val _playerState = MutableStateFlow<Player?>(null)
-    val playerState: StateFlow<Player?> = _playerState
+    val playerState: StateFlow<Player?> = controller.currentPlayer
+    val history: StateFlow<List<MatchRecord>> = controller.serverHistory
 
     fun loadPlayer() {
-        viewModelScope.launch {
-            _playerState.value = controller.getSessionPlayer()
-        }
+        controller.getSessionPlayer()?.let { controller.connectSession(it) }
     }
 }

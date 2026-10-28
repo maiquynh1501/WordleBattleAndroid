@@ -1,6 +1,6 @@
 package com.example.wordlebattle.server.db
 
-import com.example.wordlebattle.server.model.ServerPlayerEntity
+import com.example.wordlebattle.shared.model.Player
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
@@ -8,25 +8,25 @@ import org.jetbrains.exposed.sql.update
 import java.util.UUID
 
 interface PlayerRepository {
-    fun findByUsername(username: String): ServerPlayerEntity?
-    fun findById(id: String): ServerPlayerEntity?
+    fun findByUsername(username: String): Player?
+    fun findById(id: String): Player?
     fun createPlayer(
         username: String,
         plainPassword: String,
         pvpScore: Double = 0.0,
         pveScore: Double = 0.0
-    ): ServerPlayerEntity
+    ): Player
     fun addScore(playerId: String, scoreDelta: Double): Double
-    fun addPvpScore(playerId: String, scoreDelta: Double): ServerPlayerEntity
-    fun recordPveResult(playerId: String, result: String): ServerPlayerEntity
-    fun getAllPlayers(): List<ServerPlayerEntity>
+    fun addPvpScore(playerId: String, scoreDelta: Double): Player
+    fun recordPveResult(playerId: String, result: String): Player
+    fun getAllPlayers(): List<Player>
 }
 
 class ExposedPlayerRepository : DAO(), PlayerRepository {
-    private fun mapRow(it: org.jetbrains.exposed.sql.ResultRow): ServerPlayerEntity {
+    private fun mapRow(it: org.jetbrains.exposed.sql.ResultRow): Player {
         val pvp = it[PlayersTable.pvpScore]
         val pve = it[PlayersTable.pveScore]
-        return ServerPlayerEntity(
+        return Player(
             id = it[PlayersTable.id],
             username = it[PlayersTable.username],
             passwordHash = it[PlayersTable.passwordHash],
@@ -36,18 +36,18 @@ class ExposedPlayerRepository : DAO(), PlayerRepository {
         )
     }
 
-    override fun getAllPlayers(): List<ServerPlayerEntity> = transaction(con) {
+    override fun getAllPlayers(): List<Player> = transaction(con) {
         PlayersTable.selectAll().map { mapRow(it) }
     }
 
-    override fun findByUsername(username: String): ServerPlayerEntity? = transaction(con) {
+    override fun findByUsername(username: String): Player? = transaction(con) {
         PlayersTable.selectAll()
             .where { PlayersTable.username eq username }
             .map { mapRow(it) }
             .singleOrNull()
     }
 
-    override fun findById(id: String): ServerPlayerEntity? = transaction(con) {
+    override fun findById(id: String): Player? = transaction(con) {
         PlayersTable.selectAll()
             .where { PlayersTable.id eq id }
             .map { mapRow(it) }
@@ -59,7 +59,7 @@ class ExposedPlayerRepository : DAO(), PlayerRepository {
         plainPassword: String,
         pvpScore: Double,
         pveScore: Double
-    ): ServerPlayerEntity = transaction(con) {
+    ): Player = transaction(con) {
         val newId = UUID.randomUUID().toString()
         val hash = DatabaseFactory.hashPassword(plainPassword)
         val total = pvpScore + pveScore
@@ -70,14 +70,14 @@ class ExposedPlayerRepository : DAO(), PlayerRepository {
             it[PlayersTable.pvpScore] = pvpScore
             it[PlayersTable.pveScore] = pveScore
         }
-        ServerPlayerEntity(newId, username, hash, pvpScore, pveScore, total)
+        Player(newId, username, hash, pvpScore, pveScore, total)
     }
 
     override fun addScore(playerId: String, scoreDelta: Double): Double {
         return addPvpScore(playerId, scoreDelta).totalScore
     }
 
-    override fun addPvpScore(playerId: String, scoreDelta: Double): ServerPlayerEntity = transaction(con) {
+    override fun addPvpScore(playerId: String, scoreDelta: Double): Player = transaction(con) {
         val current = findById(playerId)
         val curPvp = current?.pvpScore ?: 0.0
         val curPve = current?.pveScore ?: 0.0
@@ -87,7 +87,7 @@ class ExposedPlayerRepository : DAO(), PlayerRepository {
         PlayersTable.update({ PlayersTable.id eq playerId }) {
             it[pvpScore] = newPvp
         }
-        ServerPlayerEntity(
+        Player(
             id = playerId,
             username = current?.username ?: "",
             passwordHash = current?.passwordHash ?: "",
@@ -97,7 +97,7 @@ class ExposedPlayerRepository : DAO(), PlayerRepository {
         )
     }
 
-    override fun recordPveResult(playerId: String, result: String): ServerPlayerEntity = transaction(con) {
+    override fun recordPveResult(playerId: String, result: String): Player = transaction(con) {
         val delta = scoreForResult(result)
         val current = findById(playerId)
         val curPvp = current?.pvpScore ?: 0.0
@@ -108,7 +108,7 @@ class ExposedPlayerRepository : DAO(), PlayerRepository {
         PlayersTable.update({ PlayersTable.id eq playerId }) {
             it[PlayersTable.pveScore] = newPve
         }
-        ServerPlayerEntity(
+        Player(
             id = playerId,
             username = current?.username ?: "",
             passwordHash = current?.passwordHash ?: "",

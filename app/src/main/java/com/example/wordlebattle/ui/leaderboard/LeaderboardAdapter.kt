@@ -5,7 +5,7 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.example.wordlebattle.R
-import com.example.wordlebattle.data.model.LeaderboardEntry
+import com.example.wordlebattle.shared.model.LeaderboardEntry
 import com.example.wordlebattle.databinding.ItemLeaderboardEntryBinding
 import java.util.Locale
 

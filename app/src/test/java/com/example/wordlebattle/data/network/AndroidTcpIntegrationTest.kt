@@ -1,5 +1,23 @@
 package com.example.wordlebattle.data.network
 
+import com.example.wordlebattle.shared.model.OnlinePlayer
+import com.example.wordlebattle.shared.protocol.AllPlayersResponsePayload
+import com.example.wordlebattle.shared.protocol.CancelInvitePayload
+import com.example.wordlebattle.shared.protocol.GameStartPayload
+import com.example.wordlebattle.shared.protocol.GuessResultPayload
+import com.example.wordlebattle.shared.protocol.InviteResultPayload
+import com.example.wordlebattle.shared.protocol.LoginRequestPayload
+import com.example.wordlebattle.shared.protocol.LoginResponsePayload
+import com.example.wordlebattle.shared.protocol.MatchEndPayload
+import com.example.wordlebattle.shared.protocol.Message
+import com.example.wordlebattle.shared.protocol.OnlinePlayersUpdatePayload
+import com.example.wordlebattle.shared.protocol.OpponentDto
+import com.example.wordlebattle.shared.protocol.OpponentProgressPayload
+import com.example.wordlebattle.shared.protocol.RegisterRequestPayload
+import com.example.wordlebattle.shared.protocol.RegisterResponsePayload
+import com.example.wordlebattle.shared.protocol.SendInvitePayload
+import com.example.wordlebattle.shared.protocol.SetPlayerStatusPayload
+import com.example.wordlebattle.shared.protocol.SubmitGuessPayload
 import com.example.wordlebattle.data.controller.ClientController
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -63,8 +81,8 @@ class AndroidTcpIntegrationTest {
         // Test OnlinePlayersUpdate
         val playersUpdate = OnlinePlayersUpdatePayload(
             players = listOf(
-                OnlinePlayerDto(id = "1", username = "alice", totalScore = 10.0, status = "idle"),
-                OnlinePlayerDto(id = "2", username = "bob", totalScore = 5.0, status = "busy")
+                OnlinePlayer(id = "1", username = "alice", totalScore = 10.0, status = "idle"),
+                OnlinePlayer(id = "2", username = "bob", totalScore = 5.0, status = "busy")
             )
         )
         val updateMsg = Message(type = "ONLINE_PLAYERS_UPDATE", payload = json.encodeToString(playersUpdate))
@@ -150,8 +168,8 @@ class AndroidTcpIntegrationTest {
                         payload = json.encodeToString(
                             OnlinePlayersUpdatePayload(
                                 listOf(
-                                    OnlinePlayerDto(id = "p1", username = "alice", totalScore = 0.0, status = "idle"),
-                                    OnlinePlayerDto(id = "p2", username = "bob", totalScore = 5.0, status = "idle")
+                                    OnlinePlayer(id = "p1", username = "alice", totalScore = 0.0, status = "idle"),
+                                    OnlinePlayer(id = "p2", username = "bob", totalScore = 5.0, status = "idle")
                                 )
                             )
                         )
@@ -408,9 +426,9 @@ class AndroidTcpIntegrationTest {
         // Test AllPlayersResponsePayload serialization and repository handling
         val allPayload = AllPlayersResponsePayload(
             players = listOf(
-                OnlinePlayerDto(id = "self-id", username = "alice", totalScore = 12.0, status = "idle"),
-                OnlinePlayerDto(id = "user-2", username = "bob", totalScore = 5.0, status = "offline"),
-                OnlinePlayerDto(id = "user-3", username = "charlie", totalScore = 20.0, status = "idle")
+                OnlinePlayer(id = "self-id", username = "alice", totalScore = 12.0, status = "idle"),
+                OnlinePlayer(id = "user-2", username = "bob", totalScore = 5.0, status = "offline"),
+                OnlinePlayer(id = "user-3", username = "charlie", totalScore = 20.0, status = "idle")
             )
         )
         val msg = Message(type = "ALL_PLAYERS_RESPONSE", payload = json.encodeToString(allPayload))
@@ -691,7 +709,7 @@ class AndroidTcpIntegrationTest {
             payload = json.encodeToString(
                 OnlinePlayersUpdatePayload(
                     players = listOf(
-                        OnlinePlayerDto(id = "bob-id", username = "bob", totalScore = 10.0, status = "idle")
+                        OnlinePlayer(id = "bob-id", username = "bob", totalScore = 10.0, status = "idle")
                     )
                 )
             )

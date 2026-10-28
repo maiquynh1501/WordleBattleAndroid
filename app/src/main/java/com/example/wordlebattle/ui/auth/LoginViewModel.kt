@@ -4,7 +4,7 @@ import com.example.wordlebattle.data.controller.ClientController
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.wordlebattle.data.model.Player
+import com.example.wordlebattle.shared.model.Player
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -22,16 +22,11 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow<AuthUiState>(AuthUiState.Idle)
     val uiState: StateFlow<AuthUiState> = _uiState
 
+    /** Skips the login screen only while a player is still logged in during this run of the app. */
     fun checkSession() {
-        viewModelScope.launch {
-            val sessionPlayer = controller.getSessionPlayer()
-            if (sessionPlayer != null) {
-                controller.loginWithHash(
-                    username = sessionPlayer.username,
-                    passwordHash = sessionPlayer.passwordHash
-                )
-                _uiState.value = AuthUiState.Success(sessionPlayer)
-            }
+        val sessionPlayer = controller.getSessionPlayer()
+        if (sessionPlayer != null) {
+            _uiState.value = AuthUiState.Success(sessionPlayer)
         }
     }
 

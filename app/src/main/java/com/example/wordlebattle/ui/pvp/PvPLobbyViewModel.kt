@@ -4,17 +4,19 @@ import com.example.wordlebattle.data.controller.ClientController
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.wordlebattle.data.model.GameRecord
-import com.example.wordlebattle.data.model.OnlinePlayer
-import com.example.wordlebattle.data.model.Player
+import com.example.wordlebattle.shared.model.MatchRecord
+import com.example.wordlebattle.shared.model.OnlinePlayer
+import com.example.wordlebattle.shared.model.Player
 import com.example.wordlebattle.data.network.ConnectionStatus
-import com.example.wordlebattle.data.network.GameStartPayload
-import com.example.wordlebattle.data.network.InviteResultPayload
-import com.example.wordlebattle.data.network.ReceiveInvitePayload
+import com.example.wordlebattle.shared.protocol.GameStartPayload
+import com.example.wordlebattle.shared.protocol.InviteResultPayload
+import com.example.wordlebattle.shared.protocol.ReceiveInvitePayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class LobbyStatus {
@@ -26,8 +28,7 @@ enum class LobbyStatus {
 class PvPLobbyViewModel(application: Application) : AndroidViewModel(application) {
     val controller = ClientController.getInstance(application)
 
-    private val _playerState = MutableStateFlow<Player?>(null)
-    val playerState: StateFlow<Player?> = _playerState
+    val playerState: StateFlow<Player?> = controller.currentPlayer
 
     val onlinePlayers: StateFlow<List<OnlinePlayer>> = controller.onlinePlayers
 
@@ -37,8 +38,10 @@ class PvPLobbyViewModel(application: Application) : AndroidViewModel(application
     private val _waitingTarget = MutableStateFlow<OnlinePlayer?>(null)
     val waitingTarget: StateFlow<OnlinePlayer?> = _waitingTarget
 
-    private val _pvpHistory = MutableStateFlow<List<GameRecord>>(emptyList())
-    val pvpHistory: StateFlow<List<GameRecord>> = _pvpHistory
+    // PvP games of the player, newest first, as stored on the server
+    val pvpHistory: StateFlow<List<MatchRecord>> = controller.serverHistory
+        .map { records -> records.filter { it.mode == "pvp" } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val connectionStatus: StateFlow<ConnectionStatus> = controller.connectionStatus
     val incomingInvite: SharedFlow<ReceiveInvitePayload> = controller.incomingInvite
@@ -46,17 +49,6 @@ class PvPLobbyViewModel(application: Application) : AndroidViewModel(application
     val gameStart: SharedFlow<GameStartPayload> = controller.gameStart
 
     companion object {
-        fun extractMatchKey(id: String): String {
-            if (ClientController.isUuidPrefixed(id)) {
-                return ClientController.matchKeyOf(id)
-            }
-            val lastDash = id.lastIndexOf('-')
-            if (lastDash > 0) {
-                return id.substring(0, lastDash)
-            }
-            return id
-        }
-
         /** Reason code why an invite to [target] must not be sent, or null if it may be sent. */
         fun inviteBlockReason(target: OnlinePlayer?): String? = when (target?.status) {
             "busy" -> "target_busy"
@@ -66,28 +58,6 @@ class PvPLobbyViewModel(application: Application) : AndroidViewModel(application
     }
 
     init {
-        viewModelScope.launch {
-            combine(_playerState, controller.serverHistory) { player, serverRecs ->
-                val serverPvp = serverRecs.filter { it.mode == "pvp" || it.mode == "multiplayer" }
-                val localPvp = player?.gameHistory?.filter { it.mode == "pvp" || it.mode == "multiplayer" } ?: emptyList()
-                val serverMatchKeys = serverPvp.map { extractMatchKey(it.id) }.toSet()
-                val unsyncedLocal = localPvp.filter { extractMatchKey(it.id) !in serverMatchKeys }
-                val combined = (serverPvp + unsyncedLocal)
-                    .distinctBy { extractMatchKey(it.id) }
-                    .sortedByDescending { it.date }
-                combined
-            }.collect { list ->
-                _pvpHistory.value = list
-            }
-        }
-        viewModelScope.launch {
-            controller.serverHistory.collect {
-                val refreshed = controller.getSessionPlayer()
-                if (refreshed != null) {
-                    _playerState.value = refreshed
-                }
-            }
-        }
         viewModelScope.launch {
             inviteResult.collect {
                 _waitingTarget.value = null
@@ -117,13 +87,7 @@ class PvPLobbyViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun loadData() {
-        viewModelScope.launch {
-            val player = controller.getSessionPlayer()
-            _playerState.value = player
-            if (player != null) {
-                controller.connectSession(player)
-            }
-        }
+        controller.getSessionPlayer()?.let { controller.connectSession(it) }
     }
 
     /**

@@ -12,6 +12,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.wordlebattle.R
 import com.example.wordlebattle.databinding.FragmentMenuBinding
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -64,24 +65,20 @@ class MenuFragment : Fragment() {
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.playerState.collect { player ->
+                combine(viewModel.playerState, viewModel.history) { p, h -> p to h }.collect { (player, history) ->
                     if (player != null) {
                         binding.tvWelcome.text = androidx.core.text.HtmlCompat.fromHtml(
                             "Xin chào, <font color='#ffffff'><b>${player.username}</b></font>",
                             androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY
                         )
                         val totalScore = player.totalScore
-                        binding.tvTotalScore.text = if (player.isScoreSynced) {
-                            String.format(Locale.US, "%.1f", totalScore)
-                        } else {
-                            "--"
-                        }
-                        binding.tvTotalGames.text = player.gameHistory.size.toString()
-                        binding.tvTotalWins.text = player.gameHistory.count { it.result == "win" }.toString()
+                        binding.tvTotalScore.text = String.format(Locale.US, "%.1f", totalScore)
+                        binding.tvTotalGames.text = history.size.toString()
+                        binding.tvTotalWins.text = history.count { it.result == "win" }.toString()
 
-                        val practiceCount = player.gameHistory.count { it.mode == "practice" || it.mode == "singleplayer" }
-                        val pveCount = player.gameHistory.count { it.mode == "pve" }
-                        val pvpCount = player.gameHistory.count { it.mode == "pvp" || it.mode == "multiplayer" }
+                        val practiceCount = history.count { it.mode == "practice" }
+                        val pveCount = history.count { it.mode == "pve" }
+                        val pvpCount = history.count { it.mode == "pvp" }
 
                         binding.tvPracticeSubtitle.text = "Không giới hạn thời gian · $practiceCount ván"
                         binding.tvPveSubtitle.text = "30s/lượt · $pveCount ván"

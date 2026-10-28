@@ -1,6 +1,6 @@
 package com.example.wordlebattle.data.dictionary
 
-import com.example.wordlebattle.data.model.SkillLevel
+import com.example.wordlebattle.shared.model.SkillLevel
 import com.example.wordlebattle.data.model.TileStatus
 import kotlin.random.Random
 
