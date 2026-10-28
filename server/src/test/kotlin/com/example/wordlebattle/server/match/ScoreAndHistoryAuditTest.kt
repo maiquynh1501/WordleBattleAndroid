@@ -5,8 +5,8 @@ import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.shared.protocol.LoginResponsePayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.MatchHistoryDAO
+import com.example.wordlebattle.server.db.PlayerDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import com.example.wordlebattle.shared.protocol.*
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +29,8 @@ import java.util.UUID
 
 class ScoreAndHistoryAuditTest {
 
-    private lateinit var playerRepository: ExposedPlayerRepository
-    private lateinit var matchHistoryRepository: ExposedMatchHistoryRepository
+    private lateinit var playerDAO: PlayerDAO
+    private lateinit var matchHistoryDAO: MatchHistoryDAO
     private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -82,12 +82,12 @@ class ScoreAndHistoryAuditTest {
         val dbName = "score_test_${UUID.randomUUID().toString().replace("-", "")}"
         DatabaseFactory.init("jdbc:h2:mem:$dbName;DB_CLOSE_DELAY=-1")
 
-        playerRepository = ExposedPlayerRepository()
-        matchHistoryRepository = ExposedMatchHistoryRepository()
+        playerDAO = PlayerDAO()
+        matchHistoryDAO = MatchHistoryDAO()
         controller = ServerController(
-            playerRepository = playerRepository,
+            playerDAO = playerDAO,
             guessTimeoutSeconds = 2,
-            matchHistoryRepository = matchHistoryRepository
+            matchHistoryDAO = matchHistoryDAO
         )
 
         testServer = TestTcpServer(controller)
@@ -124,7 +124,7 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPveMatchResult_UpdatesPveScore_AndTotalScore() {
-        playerRepository.createPlayer("AlicePve", "pass123", pvpScore = 2.0, pveScore = 1.0)
+        playerDAO.createPlayer("AlicePve", "pass123", pvpScore = 2.0, pveScore = 1.0)
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("AlicePve", "pass123"))
@@ -148,7 +148,7 @@ class ScoreAndHistoryAuditTest {
 
         Thread.sleep(300)
 
-        val updatedAlice = playerRepository.findByUsername("AlicePve")!!
+        val updatedAlice = playerDAO.findByUsername("AlicePve")!!
         assertEquals("PvP score must not change on PvE", 2.0, updatedAlice.pvpScore, 0.001)
         assertEquals("PvE score must increase by 1.0", 2.0, updatedAlice.pveScore, 0.001)
         assertEquals("totalScore = pvpScore + pveScore = 4.0", 4.0, updatedAlice.totalScore, 0.001)
@@ -158,7 +158,7 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPveMatchResult_StoresBotIdOpponentGuessesAndSecretWord() {
-        playerRepository.createPlayer("CarolPve", "pass123")
+        playerDAO.createPlayer("CarolPve", "pass123")
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("CarolPve", "pass123"))
@@ -178,7 +178,7 @@ class ScoreAndHistoryAuditTest {
         ))
         readMessageUntil(client, "PVE_MATCH_RESULT_ACK")
 
-        val record = matchHistoryRepository.getHistoryForPlayer(loginResp.playerId!!).single { it.matchId == matchId }
+        val record = matchHistoryDAO.getHistoryForPlayer(loginResp.playerId!!).single { it.matchId == matchId }
         assertEquals("bot_hard", record.opponentId)
         assertEquals("Bot - Khó", record.opponentUsername)
         assertEquals(3, record.opponentGuesses)
@@ -189,7 +189,7 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPracticeResult_StoredInHistory_NeverScored_AckCarriesScores() {
-        playerRepository.createPlayer("DanPractice", "pass123", pvpScore = 2.0, pveScore = 1.0)
+        playerDAO.createPlayer("DanPractice", "pass123", pvpScore = 2.0, pveScore = 1.0)
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("DanPractice", "pass123"))
@@ -211,22 +211,22 @@ class ScoreAndHistoryAuditTest {
         assertTrue(ack.success)
         assertEquals("Ack carries the unchanged total", 3.0, ack.totalScore!!, 0.001)
 
-        val dan = playerRepository.findByUsername("DanPractice")!!
+        val dan = playerDAO.findByUsername("DanPractice")!!
         assertEquals("Practice never changes the PvP score", 2.0, dan.pvpScore, 0.001)
         assertEquals("Practice never changes the PvE score", 1.0, dan.pveScore, 0.001)
 
-        val record = matchHistoryRepository.getHistoryForPlayer(loginResp.playerId!!).single { it.matchId == matchId }
+        val record = matchHistoryDAO.getHistoryForPlayer(loginResp.playerId!!).single { it.matchId == matchId }
         assertEquals("practice", record.mode)
         assertEquals("A practice win is worth 0 points", 0.0, record.score, 0.001)
         assertTrue("Practice games are not counted in the leaderboard",
-            matchHistoryRepository.getAllCompetitiveRecords().none { it.matchId == matchId })
+            matchHistoryDAO.getAllCompetitiveRecords().none { it.matchId == matchId })
 
         client.close()
     }
 
     @Test
     fun testPveMatchResult_DuplicateResultIgnored() {
-        playerRepository.createPlayer("BobDup", "pass123", pvpScore = 0.0, pveScore = 0.0)
+        playerDAO.createPlayer("BobDup", "pass123", pvpScore = 0.0, pveScore = 0.0)
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("BobDup", "pass123"))
@@ -245,7 +245,7 @@ class ScoreAndHistoryAuditTest {
         sendJson(client, "PVE_MATCH_RESULT", pvePayload)
         Thread.sleep(200)
 
-        var bob = playerRepository.findByUsername("BobDup")!!
+        var bob = playerDAO.findByUsername("BobDup")!!
         assertEquals(1.0, bob.pveScore, 0.001)
         assertEquals(1.0, bob.totalScore, 0.001)
 
@@ -253,7 +253,7 @@ class ScoreAndHistoryAuditTest {
         sendJson(client, "PVE_MATCH_RESULT", pvePayload)
         Thread.sleep(200)
 
-        bob = playerRepository.findByUsername("BobDup")!!
+        bob = playerDAO.findByUsername("BobDup")!!
         assertEquals("Duplicate PvE match result must not increment score again", 1.0, bob.pveScore, 0.001)
         assertEquals(1.0, bob.totalScore, 0.001)
 
@@ -262,8 +262,8 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testAllPlayers_IncludesPvpScore_AndSortedByPvpScore() {
-        playerRepository.createPlayer("PlayerLowPvp", "pass", pvpScore = 1.0, pveScore = 5.0) // total = 6.0
-        playerRepository.createPlayer("PlayerHighPvp", "pass", pvpScore = 4.0, pveScore = 0.0) // total = 4.0
+        playerDAO.createPlayer("PlayerLowPvp", "pass", pvpScore = 1.0, pveScore = 5.0) // total = 6.0
+        playerDAO.createPlayer("PlayerHighPvp", "pass", pvpScore = 4.0, pveScore = 0.0) // total = 4.0
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("PlayerLowPvp", "pass"))
@@ -287,10 +287,10 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testHistoryRequest_ReturnsAllPvpMatches_WinsDrawsLosses() {
-        val player = playerRepository.createPlayer("HistoryPlayer", "pass", pvpScore = 1.5, pveScore = 0.0)
+        val player = playerDAO.createPlayer("HistoryPlayer", "pass", pvpScore = 1.5, pveScore = 0.0)
 
         // Record a win, a draw, and a loss
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "match-win-1",
             playerId = player.id,
             opponentId = "opp1",
@@ -304,7 +304,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 40.0,
             mode = "pvp"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "match-draw-2",
             playerId = player.id,
             opponentId = "opp2",
@@ -318,7 +318,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 30.0,
             mode = "pvp"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "match-loss-3",
             playerId = player.id,
             opponentId = "opp3",
@@ -351,12 +351,12 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testHistory_RejectsRecordsKeyedByUsername() {
-        playerRepository.createPlayer("LegacyUser", "pass", pvpScore = 1.0, pveScore = 0.0)
+        playerDAO.createPlayer("LegacyUser", "pass", pvpScore = 1.0, pveScore = 0.0)
 
         // The legacy pattern (player_id = username) is now blocked by the FK to players.id;
         // old rows of that shape are normalized to the UUID by DatabaseFactory.init().
         try {
-            matchHistoryRepository.recordMatch(
+            matchHistoryDAO.recordMatch(
                 matchId = "legacy-match-1",
                 playerId = "LegacyUser",
                 opponentId = "oppX",
@@ -389,7 +389,7 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPveHistory_ConsecutiveMatches_NoDuplicateRecords() {
-        playerRepository.createPlayer("PveSeriesPlayer", "pass", pvpScore = 0.0, pveScore = 0.0)
+        playerDAO.createPlayer("PveSeriesPlayer", "pass", pvpScore = 0.0, pveScore = 0.0)
 
         val client = connectClient(testServer!!.port)
         sendJson(client, "LOGIN", LoginRequestPayload("PveSeriesPlayer", "pass"))
@@ -423,10 +423,10 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testTwoDistinctMatches_WithSameResultAndScore_KeptSeparate() {
-        val player = playerRepository.createPlayer("SameResultPlayer", "pass", pvpScore = 2.0, pveScore = 0.0)
+        val player = playerDAO.createPlayer("SameResultPlayer", "pass", pvpScore = 2.0, pveScore = 0.0)
 
         // Two distinct matches with identical winner, score, time, guesses, but different match IDs
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "distinct-match-A",
             playerId = player.id,
             opponentId = "bot",
@@ -440,7 +440,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 0.0,
             mode = "pve"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "distinct-match-B",
             playerId = player.id,
             opponentId = "bot",
@@ -455,7 +455,7 @@ class ScoreAndHistoryAuditTest {
             mode = "pve"
         )
 
-        val history = matchHistoryRepository.getHistoryForPlayer(player.id)
+        val history = matchHistoryDAO.getHistoryForPlayer(player.id)
         assertEquals("Both distinct matches must be kept separate", 2, history.size)
         assertTrue(history.any { it.matchId == "distinct-match-A" })
         assertTrue(history.any { it.matchId == "distinct-match-B" })
@@ -463,11 +463,11 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPvPHistory_ReturnsAllMatches_WinLossDraw_ForBothPlayers() {
-        val playerA = playerRepository.createPlayer("PvPPlayerA", "passA", pvpScore = 1.5, pveScore = 0.0)
-        val playerB = playerRepository.createPlayer("PvPPlayerB", "passB", pvpScore = 1.5, pveScore = 0.0)
+        val playerA = playerDAO.createPlayer("PvPPlayerA", "passA", pvpScore = 1.5, pveScore = 0.0)
+        val playerB = playerDAO.createPlayer("PvPPlayerB", "passB", pvpScore = 1.5, pveScore = 0.0)
 
         // Match 1: Player A wins (+1.0), Player B loses (+0.0)
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-match-1",
             playerId = playerA.id,
             opponentId = playerB.id,
@@ -481,7 +481,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 40.0,
             mode = "pvp"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-match-1",
             playerId = playerB.id,
             opponentId = playerA.id,
@@ -497,7 +497,7 @@ class ScoreAndHistoryAuditTest {
         )
 
         // Match 2: Draw (+0.5 both)
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-match-2",
             playerId = playerA.id,
             opponentId = playerB.id,
@@ -511,7 +511,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 30.0,
             mode = "pvp"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-match-2",
             playerId = playerB.id,
             opponentId = playerA.id,
@@ -527,7 +527,7 @@ class ScoreAndHistoryAuditTest {
         )
 
         // Match 3: Player B wins (+1.0), Player A loses (+0.0)
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-match-3",
             playerId = playerA.id,
             opponentId = playerB.id,
@@ -541,7 +541,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 15.0,
             mode = "pvp"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-match-3",
             playerId = playerB.id,
             opponentId = playerA.id,
@@ -556,13 +556,13 @@ class ScoreAndHistoryAuditTest {
             mode = "pvp"
         )
 
-        val histA = matchHistoryRepository.getHistoryForPlayer(playerA.id, playerA.username)
+        val histA = matchHistoryDAO.getHistoryForPlayer(playerA.id, playerA.username)
         assertEquals("Player A must receive all 3 PvP matches", 3, histA.size)
         assertEquals(1, histA.count { it.result == "win" })
         assertEquals(1, histA.count { it.result == "draw" })
         assertEquals(1, histA.count { it.result == "loss" })
 
-        val histB = matchHistoryRepository.getHistoryForPlayer(playerB.id, playerB.username)
+        val histB = matchHistoryDAO.getHistoryForPlayer(playerB.id, playerB.username)
         assertEquals("Player B must receive all 3 PvP matches", 3, histB.size)
         assertEquals(1, histB.count { it.result == "win" })
         assertEquals(1, histB.count { it.result == "draw" })
@@ -571,11 +571,11 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPvPHistory_NoLossWhenNewMatchAdded_AndRepeatedFetchesIdempotent() {
-        val player = playerRepository.createPlayer("IterativePlayer", "pass", pvpScore = 3.0, pveScore = 0.0)
+        val player = playerDAO.createPlayer("IterativePlayer", "pass", pvpScore = 3.0, pveScore = 0.0)
 
         // Add 3 matches
         for (i in 1..3) {
-            matchHistoryRepository.recordMatch(
+            matchHistoryDAO.recordMatch(
                 matchId = "iterative-match-$i",
                 playerId = player.id,
                 opponentId = "other-player",
@@ -591,11 +591,11 @@ class ScoreAndHistoryAuditTest {
             )
         }
 
-        val fetch1 = matchHistoryRepository.getHistoryForPlayer(player.id, player.username)
+        val fetch1 = matchHistoryDAO.getHistoryForPlayer(player.id, player.username)
         assertEquals("Initial fetch must have 3 matches", 3, fetch1.size)
 
         // Add 4th match
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "iterative-match-4",
             playerId = player.id,
             opponentId = "other-player",
@@ -610,21 +610,21 @@ class ScoreAndHistoryAuditTest {
             mode = "pvp"
         )
 
-        val fetch2 = matchHistoryRepository.getHistoryForPlayer(player.id, player.username)
+        val fetch2 = matchHistoryDAO.getHistoryForPlayer(player.id, player.username)
         assertEquals("Second fetch must have 4 matches (older matches preserved)", 4, fetch2.size)
 
         // Repeated fetch must be identical
-        val fetch3 = matchHistoryRepository.getHistoryForPlayer(player.id, player.username)
+        val fetch3 = matchHistoryDAO.getHistoryForPlayer(player.id, player.username)
         assertEquals("Third fetch must be identical, no duplicates", 4, fetch3.size)
         assertEquals(fetch2.map { it.id }, fetch3.map { it.id })
     }
 
     @Test
     fun testPvPHistory_DoesNotMixWithPvE() {
-        val player = playerRepository.createPlayer("MixedPlayer", "pass", pvpScore = 1.0, pveScore = 1.0)
+        val player = playerDAO.createPlayer("MixedPlayer", "pass", pvpScore = 1.0, pveScore = 1.0)
 
         // 2 PvP matches
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-rec-1",
             playerId = player.id,
             opponentId = "user2",
@@ -638,7 +638,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 25.0,
             mode = "pvp"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pvp-rec-2",
             playerId = player.id,
             opponentId = "user3",
@@ -654,7 +654,7 @@ class ScoreAndHistoryAuditTest {
         )
 
         // 2 PvE matches
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pve-rec-1",
             playerId = player.id,
             opponentId = "bot",
@@ -668,7 +668,7 @@ class ScoreAndHistoryAuditTest {
             opponentTime = 0.0,
             mode = "pve"
         )
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "pve-rec-2",
             playerId = player.id,
             opponentId = "bot",
@@ -683,7 +683,7 @@ class ScoreAndHistoryAuditTest {
             mode = "pve"
         )
 
-        val allHistory = matchHistoryRepository.getHistoryForPlayer(player.id, player.username)
+        val allHistory = matchHistoryDAO.getHistoryForPlayer(player.id, player.username)
         assertEquals("All history has 4 records", 4, allHistory.size)
 
         val pvpOnly = allHistory.filter { it.mode == "pvp" || it.mode == "multiplayer" }
@@ -698,8 +698,8 @@ class ScoreAndHistoryAuditTest {
 
     @Test
     fun testPvPMatchCannotScoreTwice_DirectFinishMatch() {
-        val playerA = playerRepository.createPlayer("IdemPlayerA", "pass", pvpScore = 0.0, pveScore = 0.0)
-        val playerB = playerRepository.createPlayer("IdemPlayerB", "pass", pvpScore = 0.0, pveScore = 0.0)
+        val playerA = playerDAO.createPlayer("IdemPlayerA", "pass", pvpScore = 0.0, pveScore = 0.0)
+        val playerB = playerDAO.createPlayer("IdemPlayerB", "pass", pvpScore = 0.0, pveScore = 0.0)
 
         val matchId = "idempotent-match-${UUID.randomUUID()}"
         val session = controller.createMatch(
@@ -717,22 +717,22 @@ class ScoreAndHistoryAuditTest {
         // First finish call
         controller.finishMatch(session)
 
-        val afterFirstA = playerRepository.findById(playerA.id)!!
-        val afterFirstB = playerRepository.findById(playerB.id)!!
+        val afterFirstA = playerDAO.findById(playerA.id)!!
+        val afterFirstB = playerDAO.findById(playerB.id)!!
         assertEquals("Player A gets +1.0 for win", 1.0, afterFirstA.pvpScore, 0.001)
         assertEquals("Player B gets +0.0 for loss", 0.0, afterFirstB.pvpScore, 0.001)
 
-        val historyA = matchHistoryRepository.getHistoryForPlayer(playerA.id)
+        val historyA = matchHistoryDAO.getHistoryForPlayer(playerA.id)
         assertEquals("History recorded once for player A", 1, historyA.size)
 
         // Call finishMatch AGAIN with the same session
         controller.finishMatch(session)
 
-        val afterSecondA = playerRepository.findById(playerA.id)!!
+        val afterSecondA = playerDAO.findById(playerA.id)!!
         assertEquals("Player A score must NOT increment on second finish", 1.0, afterSecondA.pvpScore, 0.001)
         assertEquals("Total score remains 1.0", 1.0, afterSecondA.totalScore, 0.001)
 
-        val historyA2 = matchHistoryRepository.getHistoryForPlayer(playerA.id)
+        val historyA2 = matchHistoryDAO.getHistoryForPlayer(playerA.id)
         assertEquals("History record count remains 1", 1, historyA2.size)
 
         // Simulate another session instance having the exact same matchId (e.g. race condition / duplicate event)
@@ -747,7 +747,7 @@ class ScoreAndHistoryAuditTest {
 
         controller.finishMatch(dupSession)
 
-        val afterDupA = playerRepository.findById(playerA.id)!!
+        val afterDupA = playerDAO.findById(playerA.id)!!
         assertEquals("Player A score must NOT increase when matchId was already recorded in history", 1.0, afterDupA.pvpScore, 0.001)
     }
 
@@ -757,8 +757,8 @@ class ScoreAndHistoryAuditTest {
             val jdbcUrl = "jdbc:h2:file:./server_data/wordle_server_db;AUTO_SERVER=TRUE;DB_CLOSE_DELAY=-1"
             DatabaseFactory.init(jdbcUrl)
 
-            val realPlayerRepo = ExposedPlayerRepository()
-            val realHistoryRepo = ExposedMatchHistoryRepository()
+            val realPlayerRepo = PlayerDAO()
+            val realHistoryRepo = MatchHistoryDAO()
 
             val minh = realPlayerRepo.findByUsername("minh")
             assertNotNull("Player 'minh' must exist in real database", minh)

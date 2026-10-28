@@ -5,7 +5,7 @@ import com.example.wordlebattle.shared.protocol.AllPlayersResponsePayload
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.PlayerDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import com.example.wordlebattle.shared.protocol.Message
 import com.example.wordlebattle.shared.model.OnlinePlayer
@@ -29,7 +29,7 @@ import java.net.Socket
 
 class PresenceServerTest {
 
-    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var playerDAO: PlayerDAO
     private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -106,8 +106,8 @@ class PresenceServerTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:presence_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = ExposedPlayerRepository()
-        controller = ServerController(playerRepository)
+        playerDAO = PlayerDAO()
+        controller = ServerController(playerDAO)
     }
 
     @After
@@ -130,7 +130,7 @@ class PresenceServerTest {
     @Test
     fun test1_PlayerALoginShowsOnlineIdle() {
         // TEST 1: Player A login -> A xuất hiện online -> status = idle
-        val alice = playerRepository.createPlayer("alice", "pass123")
+        val alice = playerDAO.createPlayer("alice", "pass123")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
 
@@ -152,8 +152,8 @@ class PresenceServerTest {
     @Test
     fun test2_AAndBLoginOnlineListContainsBoth() {
         // TEST 2: A và B login -> online list chứa A + B
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
         val clientB = TestTcpClient(server.port)
@@ -178,7 +178,7 @@ class PresenceServerTest {
     @Test
     fun test3_ALoginReceivesOnlinePlayersUpdate() {
         // TEST 3: A login -> A nhận ONLINE_PLAYERS_UPDATE
-        playerRepository.createPlayer("alice", "pass123")
+        playerDAO.createPlayer("alice", "pass123")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
 
@@ -205,8 +205,8 @@ class PresenceServerTest {
     @Test
     fun test4_BLoginAfterAReceivesUpdatedListBothAAndB() {
         // TEST 4: B login sau A -> A nhận danh sách mới có A + B -> B cũng nhận danh sách hiện tại có A + B
-        playerRepository.createPlayer("alice", "pass123")
-        playerRepository.createPlayer("bob", "pass456")
+        playerDAO.createPlayer("alice", "pass123")
+        playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
         val clientB = TestTcpClient(server.port)
@@ -249,8 +249,8 @@ class PresenceServerTest {
     @Test
     fun test5_BDisconnectRemovedFromListAndAReceivesOnlyA() {
         // TEST 5: B disconnect -> B bị remove khỏi online list -> A nhận danh sách mới chỉ còn A
-        playerRepository.createPlayer("alice", "pass123")
-        playerRepository.createPlayer("bob", "pass456")
+        playerDAO.createPlayer("alice", "pass123")
+        playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
         val clientB = TestTcpClient(server.port)
@@ -287,7 +287,7 @@ class PresenceServerTest {
     @Test
     fun test6_ClientDisconnectBeforeLoginDoesNotBroadcast() {
         // TEST 6: Client disconnect trước khi login -> không broadcast presence update
-        playerRepository.createPlayer("alice", "pass123")
+        playerDAO.createPlayer("alice", "pass123")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
 
@@ -310,7 +310,7 @@ class PresenceServerTest {
     fun test7_DuplicateLoginKeepsOnlyNewSessionActive() {
         // TEST 7: Duplicate login -> behavior ConnectionManager hiện tại vẫn đúng -> chỉ session mới của player được active
         val server = startServer()
-        playerRepository.createPlayer("charlie", "pass789")
+        playerDAO.createPlayer("charlie", "pass789")
 
         val client1 = TestTcpClient(server.port)
         sendLogin(client1, "charlie", "pass789")
@@ -354,8 +354,8 @@ class PresenceServerTest {
     @Test
     fun test9_AllPlayersRequestReturnsOnlineAndOfflinePlayers() {
         // TEST 9: ALL_PLAYERS_REQUEST returns all players from DB with online/offline status
-        playerRepository.createPlayer("alice", "pass123")
-        playerRepository.createPlayer("bob", "pass456")
+        playerDAO.createPlayer("alice", "pass123")
+        playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
         val clientA = TestTcpClient(server.port)
 

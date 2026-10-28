@@ -3,7 +3,7 @@ package com.example.wordlebattle.server.challenge
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.PlayerDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import com.example.wordlebattle.shared.protocol.*
 import kotlinx.coroutines.CoroutineScope
@@ -25,7 +25,7 @@ import java.net.Socket
 
 class ChallengeServerTest {
 
-    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var playerDAO: PlayerDAO
     private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -102,8 +102,8 @@ class ChallengeServerTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:challenge_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = ExposedPlayerRepository()
-        controller = ServerController(playerRepository)
+        playerDAO = PlayerDAO()
+        controller = ServerController(playerDAO)
     }
 
     @After
@@ -141,8 +141,8 @@ class ChallengeServerTest {
     @Test
     fun test1_AInviteBOnlineIdle_BReceivesInvitation() {
         // CASE 1: A invite B online idle -> B nhận invitation
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -172,8 +172,8 @@ class ChallengeServerTest {
     @Test
     fun test2_BReject_AReceivesRejected() {
         // CASE 2: B reject -> A nhận rejected
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -208,8 +208,8 @@ class ChallengeServerTest {
     @Test
     fun test3_BAccept_BothReceiveGameStartWithSameMatchId() {
         // CASE 3: B accept -> A và B nhận GAME_START cùng matchId
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -268,7 +268,7 @@ class ChallengeServerTest {
     @Test
     fun test4_AInviteOfflinePlayer_Error() {
         // CASE 4: A invite player offline -> reject/error
-        playerRepository.createPlayer("alice", "pass123")
+        playerDAO.createPlayer("alice", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -292,7 +292,7 @@ class ChallengeServerTest {
     @Test
     fun test5_AInviteSelf_Error() {
         // CASE 5: A invite chính mình -> reject/error
-        val alice = playerRepository.createPlayer("alice", "pass123")
+        val alice = playerDAO.createPlayer("alice", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -316,8 +316,8 @@ class ChallengeServerTest {
     @Test
     fun test6_AIsBusy_CannotInvite() {
         // CASE 6: A đang BUSY -> không được invite
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -348,8 +348,8 @@ class ChallengeServerTest {
     @Test
     fun test7_BIsBusy_CannotInvite() {
         // CASE 7: B đang BUSY -> không được invite
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -380,8 +380,8 @@ class ChallengeServerTest {
     @Test
     fun test8_BDisconnectsBeforeRespond_InvitationCleanedUpAndANotified() {
         // CASE 8: B disconnect trước khi respond -> invitation được cleanup và A nhận kết quả phù hợp
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -422,8 +422,8 @@ class ChallengeServerTest {
     @Test
     fun test9_ADisconnectsWhileInvitePending_InvitationCleanedUp() {
         // CASE 9: A disconnect khi invitation pending -> invitation được cleanup
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -456,9 +456,9 @@ class ChallengeServerTest {
     @Test
     fun test10_TwoInvitesToSameTarget_DeterministicResolution() {
         // CASE 10: Hai invitation cùng lúc tới cùng B -> server xử lý deterministic, không tạo hai match với B
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
-        val charlie = playerRepository.createPlayer("charlie", "pass789")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
+        val charlie = playerDAO.createPlayer("charlie", "pass789")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -515,8 +515,8 @@ class ChallengeServerTest {
     @Test
     fun test11_CannotAcceptExpiredOrProcessedInvitation() {
         // CASE 11: Không được chấp nhận một invitation đã hết/đã xử lý
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -568,8 +568,8 @@ class ChallengeServerTest {
 
     @Test
     fun test13_OnlinePresenceAndChallengeIndependentOfScreen() {
-        val alice = playerRepository.createPlayer("alice_screen", "pass123")
-        val bob = playerRepository.createPlayer("bob_screen", "pass456")
+        val alice = playerDAO.createPlayer("alice_screen", "pass123")
+        val bob = playerDAO.createPlayer("bob_screen", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)

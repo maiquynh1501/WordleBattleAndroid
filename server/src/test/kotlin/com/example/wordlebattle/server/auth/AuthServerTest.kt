@@ -5,7 +5,7 @@ import com.example.wordlebattle.shared.protocol.LoginResponsePayload
 import com.example.wordlebattle.shared.protocol.RegisterRequestPayload
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.PlayerDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import org.junit.Assert.*
 import org.junit.Before
@@ -16,19 +16,19 @@ import kotlin.concurrent.thread
 
 class AuthServerTest {
 
-    private lateinit var playerRepository: ExposedPlayerRepository
+    private lateinit var playerDAO: PlayerDAO
     private lateinit var controller: ServerController
 
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:test_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = ExposedPlayerRepository()
-        controller = ServerController(playerRepository)
+        playerDAO = PlayerDAO()
+        controller = ServerController(playerDAO)
     }
 
     @Test
     fun testLoginSuccess() {
-        playerRepository.createPlayer("alice", "secret123")
+        playerDAO.createPlayer("alice", "secret123")
 
         val response = controller.login(LoginRequestPayload("alice", "secret123"))
         assertTrue(response.success)
@@ -48,7 +48,7 @@ class AuthServerTest {
 
     @Test
     fun testIncorrectPassword() {
-        playerRepository.createPlayer("bob", "mypassword")
+        playerDAO.createPlayer("bob", "mypassword")
 
         val response = controller.login(LoginRequestPayload("bob", "wrongpassword"))
         assertFalse(response.success)
@@ -58,7 +58,7 @@ class AuthServerTest {
 
     @Test
     fun testLoginResponseExcludesPasswordFields() {
-        playerRepository.createPlayer("eve", "secret999")
+        playerDAO.createPlayer("eve", "secret999")
         val response = controller.login(LoginRequestPayload("eve", "secret999"))
 
         assertTrue(response.success)
@@ -139,7 +139,7 @@ class AuthServerTest {
         assertNull(response.error)
 
         // Verify player is stored in repository
-        val stored = playerRepository.findByUsername("new_user")
+        val stored = playerDAO.findByUsername("new_user")
         assertNotNull(stored)
         assertEquals("new_user", stored!!.username)
     }
@@ -200,7 +200,7 @@ class AuthServerTest {
 
     @Test
     fun testLoginWithStoredPasswordHash() {
-        playerRepository.createPlayer("ivy", "ivypass")
+        playerDAO.createPlayer("ivy", "ivypass")
 
         val ok = controller.login(LoginRequestPayload("ivy", passwordHash = DatabaseFactory.hashPassword("ivypass")))
         assertTrue("Re-login with the stored SHA-256 hash must succeed", ok.success)
@@ -213,7 +213,7 @@ class AuthServerTest {
 
     @Test
     fun testLoginRejectsEmptyPasswordAndHash() {
-        playerRepository.createPlayer("jack", "jackpass")
+        playerDAO.createPlayer("jack", "jackpass")
 
         val response = controller.login(LoginRequestPayload("jack"))
         assertFalse(response.success)

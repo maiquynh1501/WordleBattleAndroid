@@ -8,8 +8,8 @@ import com.example.wordlebattle.server.model.MatchSession
 import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.shared.protocol.LoginResponsePayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
-import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
+import com.example.wordlebattle.server.db.PlayerDAO
+import com.example.wordlebattle.server.db.MatchHistoryDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import com.example.wordlebattle.shared.protocol.*
 import org.jetbrains.exposed.sql.insert
@@ -34,8 +34,8 @@ import java.util.concurrent.TimeUnit
 
 class MatchServerTest {
 
-    private lateinit var playerRepository: ExposedPlayerRepository
-    private lateinit var matchHistoryRepository: ExposedMatchHistoryRepository
+    private lateinit var playerDAO: PlayerDAO
+    private lateinit var matchHistoryDAO: MatchHistoryDAO
     private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -113,12 +113,12 @@ class MatchServerTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:match_db_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = ExposedPlayerRepository()
-        matchHistoryRepository = ExposedMatchHistoryRepository()
+        playerDAO = PlayerDAO()
+        matchHistoryDAO = MatchHistoryDAO()
         controller = ServerController(
-            playerRepository = playerRepository,
+            playerDAO = playerDAO,
             guessTimeoutSeconds = 2,
-            matchHistoryRepository = matchHistoryRepository
+            matchHistoryDAO = matchHistoryDAO
         )
     }
 
@@ -131,9 +131,9 @@ class MatchServerTest {
     private fun startServer(customTimeoutSec: Int = 2): TestTcpServer {
         if (customTimeoutSec != controller.guessTimeoutSeconds) {
             controller = ServerController(
-            playerRepository = playerRepository,
+            playerDAO = playerDAO,
                 guessTimeoutSeconds = customTimeoutSec,
-                matchHistoryRepository = matchHistoryRepository
+                matchHistoryDAO = matchHistoryDAO
             )
         }
         val server = TestTcpServer(controller)
@@ -193,8 +193,8 @@ class MatchServerTest {
     @Test
     fun test1_AcceptCreatesMatchSession() {
         // 1. Accepting an invite creates/initializes MatchSession
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -223,8 +223,8 @@ class MatchServerTest {
     @Test
     fun test2_BothPlayersReceiveGameStart() {
         // 2. both players receive GAME_START
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -252,8 +252,8 @@ class MatchServerTest {
     @Test
     fun test3_SameMatchIdForBoth() {
         // 3. same matchId for both
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -285,8 +285,8 @@ class MatchServerTest {
     @Test
     fun test4_SecretWordNeverExposedInGameStart() {
         // 4. secretWord is never exposed in GAME_START
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -314,8 +314,8 @@ class MatchServerTest {
     @Test
     fun test5_ValidGuessAccepted() {
         // 5. valid guess accepted
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -360,8 +360,8 @@ class MatchServerTest {
     @Test
     fun test6_InvalidWordRejected() {
         // 6. invalid word rejected
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -395,8 +395,8 @@ class MatchServerTest {
     @Test
     fun test7_WrongLengthGuessRejected() {
         // 7. wrong-length guess rejected
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -430,8 +430,8 @@ class MatchServerTest {
     @Test
     fun test8_GuessAfter6AttemptsRejected() {
         // 8. guess after 6 attempts rejected
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -472,8 +472,8 @@ class MatchServerTest {
     @Test
     fun test9_CorrectGuessDetected() {
         // 9. correct guess detected
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -531,8 +531,8 @@ class MatchServerTest {
     @Test
     fun test11_PlayerSpecificGuessCount() {
         // 11. player-specific guess count
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -569,8 +569,8 @@ class MatchServerTest {
     @Test
     fun test12_PlayerATimeoutDoesNotStopPlayerB() {
         // 12. player A timeout does not stop player B
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 1) // 1 second timeout for fast test
 
         val clientA = TestTcpClient(server.port)
@@ -604,8 +604,8 @@ class MatchServerTest {
     @Test
     fun test13_TimeoutStateHandledCorrectly() {
         // 13. timeout state handled correctly
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 1)
 
         val clientA = TestTcpClient(server.port)
@@ -639,8 +639,8 @@ class MatchServerTest {
     @Test
     fun test14_LateGuessAfterTimeoutExhaustion() {
         // 14. late guess after timeout rejected/handled correctly
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -675,8 +675,8 @@ class MatchServerTest {
     @Test
     fun test15_PlayerDisconnectDuringMatch() {
         // 15. player disconnect during match
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -710,8 +710,8 @@ class MatchServerTest {
     @Test
     fun test16_OpponentReceivesMatchEndNotification() {
         // 16. opponent receives match-end notification when both finish
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -757,8 +757,8 @@ class MatchServerTest {
     @Test
     fun test17_FinishedMatchRejectsFurtherGuesses() {
         // 17. finished match rejects further guesses
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -796,8 +796,8 @@ class MatchServerTest {
     @Test
     fun test18_MatchCleanup() {
         // 18. match cleanup removes match from active registry
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -834,8 +834,8 @@ class MatchServerTest {
     @Test
     fun test19_PlayerStatusReturnsToIdleAfterFinish() {
         // 19. player status returns to idle after finish
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -881,8 +881,8 @@ class MatchServerTest {
     @Test
     fun test20_ConcurrentGuessRaceDoesNotCreateInvalidState() {
         // 20. concurrent accept/guess/timeout race does not create invalid state
-        val alice = playerRepository.createPlayer("alice", "pass123")
-        val bob = playerRepository.createPlayer("bob", "pass456")
+        val alice = playerDAO.createPlayer("alice", "pass123")
+        val bob = playerDAO.createPlayer("bob", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -936,8 +936,8 @@ class MatchServerTest {
 
     @Test
     fun testPhase1_EarlyCorrectGuessEndsImmediatelyAndAwardsPoints() {
-        val alice = playerRepository.createPlayer("alice_p1_1", "pass123")
-        val bob = playerRepository.createPlayer("bob_p1_1", "pass456")
+        val alice = playerDAO.createPlayer("alice_p1_1", "pass123")
+        val bob = playerDAO.createPlayer("bob_p1_1", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -987,8 +987,8 @@ class MatchServerTest {
         assertNull("Match must be removed from active matches", controller.getMatchForPlayer(bob.id))
 
         // Authoritative Server DB scores: Alice = 1.0, Bob = 0.0
-        assertEquals(1.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(0.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.0, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // PlayerSession scores: Alice = 1.0, Bob = 0.0
         assertEquals(1.0, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
@@ -1000,8 +1000,8 @@ class MatchServerTest {
 
     @Test
     fun testPhase1_BothFailEndsInDrawWithHalfPointEach() {
-        val alice = playerRepository.createPlayer("alice_p1_2", "pass123")
-        val bob = playerRepository.createPlayer("bob_p1_2", "pass456")
+        val alice = playerDAO.createPlayer("alice_p1_2", "pass123")
+        val bob = playerDAO.createPlayer("bob_p1_2", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1043,8 +1043,8 @@ class MatchServerTest {
         assertEquals("draw", payloadB.reason)
 
         // Draw awards +0.5 to both in DB
-        assertEquals(0.5, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(0.5, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.5, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.5, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Draw awards +0.5 to both in Session
         assertEquals(0.5, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
@@ -1056,8 +1056,8 @@ class MatchServerTest {
 
     @Test
     fun testPhase1_DisconnectGrantsWinToOpponent() {
-        val alice = playerRepository.createPlayer("alice_p1_3", "pass123")
-        val bob = playerRepository.createPlayer("bob_p1_3", "pass456")
+        val alice = playerDAO.createPlayer("alice_p1_3", "pass123")
+        val bob = playerDAO.createPlayer("bob_p1_3", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1084,8 +1084,8 @@ class MatchServerTest {
         assertEquals("opponent_disconnected", payloadB.reason)
 
         // Bob wins +1.0 in DB and session, Alice gets +0.0
-        assertEquals(1.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(0.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.0, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
         assertEquals(1.0, controller.getPlayerSession(bob.id)?.totalScore ?: 0.0, 0.001)
 
         clientB.close()
@@ -1093,8 +1093,8 @@ class MatchServerTest {
 
     @Test
     fun testPhase1_ScorePersistenceAndOnlinePlayersBroadcast() {
-        val alice = playerRepository.createPlayer("alice_p1_4", "pass123")
-        val bob = playerRepository.createPlayer("bob_p1_4", "pass456")
+        val alice = playerDAO.createPlayer("alice_p1_4", "pass123")
+        val bob = playerDAO.createPlayer("bob_p1_4", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1139,8 +1139,8 @@ class MatchServerTest {
 
     @Test
     fun testPhase1_MultipleMatchesScoreAccumulation() {
-        val alice = playerRepository.createPlayer("alice_p1_5", "pass123")
-        val bob = playerRepository.createPlayer("bob_p1_5", "pass456")
+        val alice = playerDAO.createPlayer("alice_p1_5", "pass123")
+        val bob = playerDAO.createPlayer("bob_p1_5", "pass456")
 
         // Match 1: Alice wins (+1.0)
         val match1 = controller.createMatch(
@@ -1150,8 +1150,8 @@ class MatchServerTest {
             customSecretWord = "WORLD"
         )
         controller.submitGuess(alice.id, json.encodeToString(SubmitGuessPayload("m1", "WORLD")))
-        assertEquals(1.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(0.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(0.0, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Match 2: Bob wins (+1.0)
         val match2 = controller.createMatch(
@@ -1161,8 +1161,8 @@ class MatchServerTest {
             customSecretWord = "HOUSE"
         )
         controller.submitGuess(bob.id, json.encodeToString(SubmitGuessPayload("m2", "HOUSE")))
-        assertEquals(1.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(1.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Match 3: Draw (both +0.5)
         val match3 = controller.createMatch(
@@ -1180,14 +1180,14 @@ class MatchServerTest {
             controller.submitGuess(bob.id, json.encodeToString(SubmitGuessPayload("m3", g)))
         }
         // Cumulative scores: Alice = 1.0 + 0.5 = 1.5, Bob = 1.0 + 0.5 = 1.5
-        assertEquals(1.5, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(1.5, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.5, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.5, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
     }
 
     @Test
     fun testPhase1_DoubleFinishRaceProtection() {
-        val alice = playerRepository.createPlayer("alice_p1_6", "pass123")
-        val bob = playerRepository.createPlayer("bob_p1_6", "pass456")
+        val alice = playerDAO.createPlayer("alice_p1_6", "pass123")
+        val bob = playerDAO.createPlayer("bob_p1_6", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1226,8 +1226,8 @@ class MatchServerTest {
 
         // finishMatch must have executed exactly once
         // Either Alice won (+1.0) or Bob won due to disconnect (+1.0), but NEVER +2.0 or corrupt state
-        val aliceScore = playerRepository.findById(alice.id)?.totalScore ?: 0.0
-        val bobScore = playerRepository.findById(bob.id)?.totalScore ?: 0.0
+        val aliceScore = playerDAO.findById(alice.id)?.totalScore ?: 0.0
+        val bobScore = playerDAO.findById(bob.id)?.totalScore ?: 0.0
         val totalAwarded = aliceScore + bobScore
         assertEquals(1.0, totalAwarded, 0.001)
 
@@ -1284,8 +1284,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test1_ARequestsRematch_BLeaves_PendingRematchRemoved_ANotified() {
-        val alice = playerRepository.createPlayer("alice_rm_1", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_1", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_1", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_1", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1322,8 +1322,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test2_BRequestsRematch_ALeaves_PendingRematchRemoved_BNotified() {
-        val alice = playerRepository.createPlayer("alice_rm_2", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_2", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_2", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_2", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1360,8 +1360,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test3_BothLeave_NoPendingRematch() {
-        val alice = playerRepository.createPlayer("alice_rm_3", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_3", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_3", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_3", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1392,8 +1392,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test4_ACancelsRematch_BothClean() {
-        val alice = playerRepository.createPlayer("alice_rm_4", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_4", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_4", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_4", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1427,8 +1427,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test5_BLeavesThenASendsNewInvite_BReceivesInvite() {
-        val alice = playerRepository.createPlayer("alice_rm_5", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_5", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_5", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_5", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1471,8 +1471,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test6_OldRematchRequestCannotCreateMatchAfterOpponentLeaves() {
-        val alice = playerRepository.createPlayer("alice_rm_6", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_6", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_6", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_6", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1518,8 +1518,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test7_ARematchRequest_BDisconnect_Cleanup() {
-        val alice = playerRepository.createPlayer("alice_rm_7", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_7", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_7", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_7", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1552,8 +1552,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test8_ConcurrentRematchRequestAndLeave() {
-        val alice = playerRepository.createPlayer("alice_rm_8", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_8", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_8", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_8", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1593,8 +1593,8 @@ class MatchServerTest {
 
     @Test
     fun testRematch_Test9_MutualRematch_BothRequestRematch_CreatesSingleNewMatch() {
-        val alice = playerRepository.createPlayer("alice_rm_9", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_9", "pass456")
+        val alice = playerDAO.createPlayer("alice_rm_9", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_9", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1634,8 +1634,8 @@ class MatchServerTest {
 
     @Test
     fun testScore_Test1_ExistingScoreOnLogin_PlayerSessionAndPresenceReflectDbScore() {
-        val alice = playerRepository.createPlayer("alice_sc_1", "pass123")
-        playerRepository.addScore(alice.id, 3.5)
+        val alice = playerDAO.createPlayer("alice_sc_1", "pass123")
+        playerDAO.addScore(alice.id, 3.5)
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1663,10 +1663,10 @@ class MatchServerTest {
 
     @Test
     fun testScore_Test2_MatchWin_UpdatesDbSessionAndBroadcastsNewScore() {
-        val alice = playerRepository.createPlayer("alice_sc_2", "pass123")
-        val bob = playerRepository.createPlayer("bob_sc_2", "pass456")
-        playerRepository.addScore(alice.id, 3.5)
-        playerRepository.addScore(bob.id, 1.0)
+        val alice = playerDAO.createPlayer("alice_sc_2", "pass123")
+        val bob = playerDAO.createPlayer("bob_sc_2", "pass456")
+        playerDAO.addScore(alice.id, 3.5)
+        playerDAO.addScore(bob.id, 1.0)
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1699,8 +1699,8 @@ class MatchServerTest {
         assertEquals(4.5, endPayloadB.opponentTotalScore, 0.001)
 
         // Verify DB authoritative score
-        assertEquals(4.5, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(1.0, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(4.5, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(1.0, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Verify PlayerSession score
         assertEquals(4.5, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
@@ -1720,10 +1720,10 @@ class MatchServerTest {
 
     @Test
     fun testScore_Test3_MatchDraw_BothReceiveHalfPointInDbSessionAndBroadcast() {
-        val alice = playerRepository.createPlayer("alice_sc_3", "pass123")
-        val bob = playerRepository.createPlayer("bob_sc_3", "pass456")
-        playerRepository.addScore(alice.id, 3.5)
-        playerRepository.addScore(bob.id, 2.0)
+        val alice = playerDAO.createPlayer("alice_sc_3", "pass123")
+        val bob = playerDAO.createPlayer("bob_sc_3", "pass456")
+        playerDAO.addScore(alice.id, 3.5)
+        playerDAO.addScore(bob.id, 2.0)
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1768,8 +1768,8 @@ class MatchServerTest {
         assertEquals(2.5, endPayloadB.yourTotalScore, 0.001)
 
         // Verify DB
-        assertEquals(4.0, playerRepository.findById(alice.id)?.totalScore ?: 0.0, 0.001)
-        assertEquals(2.5, playerRepository.findById(bob.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(4.0, playerDAO.findById(alice.id)?.totalScore ?: 0.0, 0.001)
+        assertEquals(2.5, playerDAO.findById(bob.id)?.totalScore ?: 0.0, 0.001)
 
         // Verify PlayerSession
         assertEquals(4.0, controller.getPlayerSession(alice.id)?.totalScore ?: 0.0, 0.001)
@@ -1781,8 +1781,8 @@ class MatchServerTest {
 
     @Test
     fun testScore_Test4_PveMatchResult_AuthoritativeDeltaBroadcastsNewTotalScoreInRealTime() {
-        val alice = playerRepository.createPlayer("alice_sync", "pass123", pvpScore = 3.5, pveScore = 2.0)
-        val bob = playerRepository.createPlayer("bob_sync", "pass456", pvpScore = 1.0, pveScore = 0.0)
+        val alice = playerDAO.createPlayer("alice_sync", "pass123", pvpScore = 3.5, pveScore = 2.0)
+        val bob = playerDAO.createPlayer("bob_sync", "pass456", pvpScore = 1.0, pveScore = 0.0)
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -1811,7 +1811,7 @@ class MatchServerTest {
         assertEquals(6.5, aliceEntry2!!.totalScore, 0.001)
 
         // Verify DB on server
-        val dbAlice = playerRepository.findById(alice.id)!!
+        val dbAlice = playerDAO.findById(alice.id)!!
         assertEquals(3.5, dbAlice.pvpScore, 0.001)
         assertEquals(3.0, dbAlice.pveScore, 0.001)
         assertEquals(6.5, dbAlice.totalScore, 0.001)
@@ -1822,8 +1822,8 @@ class MatchServerTest {
 
     @Test
     fun testScore_Test5_MatchWin_PreservesPveScoreAndIncrementsTotalScore() {
-        val alice = playerRepository.createPlayer("alice_preserve", "pass123", pvpScore = 1.0, pveScore = 2.0)
-        val bob = playerRepository.createPlayer("bob_preserve", "pass456", pvpScore = 0.5, pveScore = 1.0)
+        val alice = playerDAO.createPlayer("alice_preserve", "pass123", pvpScore = 1.0, pveScore = 2.0)
+        val bob = playerDAO.createPlayer("bob_preserve", "pass456", pvpScore = 0.5, pveScore = 1.0)
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -1852,12 +1852,12 @@ class MatchServerTest {
         // Alice had PvP=1.0, PvE=2.0 (Total=3.0). Win +1.0 PvP -> PvP=2.0, PvE=2.0, Total=4.0
         assertEquals(4.0, endPayloadA.yourTotalScore, 0.001)
 
-        val dbAlice = playerRepository.findById(alice.id)!!
+        val dbAlice = playerDAO.findById(alice.id)!!
         assertEquals(2.0, dbAlice.pvpScore, 0.001)
         assertEquals(2.0, dbAlice.pveScore, 0.001)
         assertEquals(4.0, dbAlice.totalScore, 0.001)
 
-        val dbBob = playerRepository.findById(bob.id)!!
+        val dbBob = playerDAO.findById(bob.id)!!
         assertEquals(0.5, dbBob.pvpScore, 0.001)
         assertEquals(1.0, dbBob.pveScore, 0.001)
         assertEquals(1.5, dbBob.totalScore, 0.001)
@@ -1868,7 +1868,7 @@ class MatchServerTest {
 
     @Test
     fun testSecurity_ClientSpoofedScoreIgnored() {
-        val hacker = playerRepository.createPlayer("hacker", "pass123", pvpScore = 1.0, pveScore = 1.0)
+        val hacker = playerDAO.createPlayer("hacker", "pass123", pvpScore = 1.0, pveScore = 1.0)
         val server = startServer()
 
         val client = TestTcpClient(server.port)
@@ -1885,7 +1885,7 @@ class MatchServerTest {
         Thread.sleep(100)
 
         // Verify DB remains unaffected
-        val dbHacker = playerRepository.findById(hacker.id)!!
+        val dbHacker = playerDAO.findById(hacker.id)!!
         assertEquals("Hacker PvP score must NOT be updated by client spoofing", 1.0, dbHacker.pvpScore, 0.001)
         assertEquals("Hacker PvE score must NOT be updated by client spoofing", 1.0, dbHacker.pveScore, 0.001)
         assertEquals("Hacker Total score must NOT be updated by client spoofing", 2.0, dbHacker.totalScore, 0.001)
@@ -1900,7 +1900,7 @@ class MatchServerTest {
 
     @Test
     fun testSecurity_LoginRequestWithFakeScoresIgnored() {
-        val alice = playerRepository.createPlayer("alice_sec", "pass123", pvpScore = 2.0, pveScore = 1.0)
+        val alice = playerDAO.createPlayer("alice_sec", "pass123", pvpScore = 2.0, pveScore = 1.0)
         val server = startServer()
 
         val client = TestTcpClient(server.port)
@@ -1923,7 +1923,7 @@ class MatchServerTest {
 
     @Test
     fun testPve_MatchResult_DrawAddsHalfPoint_LossAddsZero() {
-        val player = playerRepository.createPlayer("charlie_pve", "pass123", pvpScore = 0.0, pveScore = 0.0)
+        val player = playerDAO.createPlayer("charlie_pve", "pass123", pvpScore = 0.0, pveScore = 0.0)
         val server = startServer()
 
         val client = TestTcpClient(server.port)
@@ -1937,7 +1937,7 @@ class MatchServerTest {
         client.send(json.encodeToString(drawMsg))
         Thread.sleep(100)
 
-        var dbPlayer = playerRepository.findById(player.id)!!
+        var dbPlayer = playerDAO.findById(player.id)!!
         assertEquals(0.5, dbPlayer.pveScore, 0.001)
         assertEquals(0.5, dbPlayer.totalScore, 0.001)
 
@@ -1949,7 +1949,7 @@ class MatchServerTest {
         client.send(json.encodeToString(lossMsg))
         Thread.sleep(100)
 
-        dbPlayer = playerRepository.findById(player.id)!!
+        dbPlayer = playerDAO.findById(player.id)!!
         assertEquals(0.5, dbPlayer.pveScore, 0.001)
         assertEquals(0.5, dbPlayer.totalScore, 0.001)
 
@@ -1975,7 +1975,7 @@ class MatchServerTest {
         // Run DatabaseFactory.init() again to trigger migration
         DatabaseFactory.init(jdbcUrl)
 
-        val repo = ExposedPlayerRepository()
+        val repo = PlayerDAO()
         val minh = repo.findByUsername("minh")
         assertNotNull(minh)
         assertEquals("Legacy total_score must be migrated to pvp_score", 3.5, minh!!.pvpScore, 0.001)
@@ -1993,13 +1993,13 @@ class MatchServerTest {
         try {
             // First run: init DB, create user with score
             DatabaseFactory.init(jdbcUrl)
-            val repo1 = ExposedPlayerRepository()
+            val repo1 = PlayerDAO()
             val user = repo1.createPlayer("persistent_user", "pass123", pvpScore = 2.5, pveScore = 1.0)
             assertEquals(3.5, user.totalScore, 0.001)
 
             // Simulate restart: re-init DB on the same file URL
             DatabaseFactory.init(jdbcUrl)
-            val repo2 = ExposedPlayerRepository()
+            val repo2 = PlayerDAO()
             val loaded = repo2.findByUsername("persistent_user")
             assertNotNull("User must exist after restart", loaded)
             assertEquals("PvP score must be preserved across restart", 2.5, loaded!!.pvpScore, 0.001)
@@ -2020,8 +2020,8 @@ class MatchServerTest {
 
     @Test
     fun testHistory_WinLossDrawAndDisconnectRecordedAuthoritatively() {
-        val alice = playerRepository.createPlayer("alice_hist_1", "pass123")
-        val bob = playerRepository.createPlayer("bob_hist_1", "pass456")
+        val alice = playerDAO.createPlayer("alice_hist_1", "pass123")
+        val bob = playerDAO.createPlayer("bob_hist_1", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2035,8 +2035,8 @@ class MatchServerTest {
         leaveMatch(clientA, matchId1)
         leaveMatch(clientB, matchId1)
 
-        val histA1 = matchHistoryRepository.getHistoryForPlayer(alice.id)
-        val histB1 = matchHistoryRepository.getHistoryForPlayer(bob.id)
+        val histA1 = matchHistoryDAO.getHistoryForPlayer(alice.id)
+        val histB1 = matchHistoryDAO.getHistoryForPlayer(bob.id)
         assertEquals(1, histA1.size)
         assertEquals(1, histB1.size)
         assertEquals("win", histA1[0].result)
@@ -2061,8 +2061,8 @@ class MatchServerTest {
         drawSession.playerB.failed = true
         controller.finishMatch(drawSession)
 
-        val histA2 = matchHistoryRepository.getHistoryForPlayer(alice.id)
-        val histB2 = matchHistoryRepository.getHistoryForPlayer(bob.id)
+        val histA2 = matchHistoryDAO.getHistoryForPlayer(alice.id)
+        val histB2 = matchHistoryDAO.getHistoryForPlayer(bob.id)
         assertEquals(2, histA2.size)
         assertEquals(2, histB2.size)
         val drawRecordA = histA2.first { it.matchId == drawMatchId }
@@ -2074,7 +2074,7 @@ class MatchServerTest {
 
         // 3. Duplicate finishMatch call does NOT create duplicate records
         controller.finishMatch(drawSession)
-        val histAAfterDup = matchHistoryRepository.getHistoryForPlayer(alice.id)
+        val histAAfterDup = matchHistoryDAO.getHistoryForPlayer(alice.id)
         assertEquals("Duplicate finishMatch must NOT create duplicate history", 2, histAAfterDup.size)
 
         clientA.close()
@@ -2083,24 +2083,24 @@ class MatchServerTest {
 
     @Test
     fun testHistory_ProtocolRequestReturnsOnlyAuthenticatedPlayerInNewestToOldestOrder() {
-        val alice = playerRepository.createPlayer("alice_hist_proto", "pass123")
-        val bob = playerRepository.createPlayer("bob_hist_proto", "pass456")
+        val alice = playerDAO.createPlayer("alice_hist_proto", "pass123")
+        val bob = playerDAO.createPlayer("bob_hist_proto", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         // Manually record 3 matches with distinct timestamps
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "m1", playerId = alice.id, opponentId = bob.id, opponentUsername = "bob_hist_proto",
             opponentTotalScore = 2.0, result = "win", score = 1.0, myGuesses = 3, opponentGuesses = 4,
             myTime = 15.0, opponentTime = 20.0, mode = "pvp", secretWord = "WORD1", date = "2026-10-08 10:00"
         )
         Thread.sleep(20)
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "m2", playerId = alice.id, opponentId = bob.id, opponentUsername = "bob_hist_proto",
             opponentTotalScore = 2.0, result = "loss", score = 0.0, myGuesses = 5, opponentGuesses = 3,
             myTime = 25.0, opponentTime = 12.0, mode = "pvp", secretWord = "WORD2", date = "2026-10-08 10:05"
         )
         Thread.sleep(20)
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "m3", playerId = alice.id, opponentId = bob.id, opponentUsername = "bob_hist_proto",
             opponentTotalScore = 2.0, result = "draw", score = 0.5, myGuesses = 4, opponentGuesses = 4,
             myTime = 18.0, opponentTime = 18.0, mode = "pvp", secretWord = "WORD3", date = "2026-10-08 10:10"
@@ -2142,42 +2142,42 @@ class MatchServerTest {
         val server = startServer(customTimeoutSec = 60)
 
         // Create 5 players
-        val p1 = playerRepository.createPlayer("p1_lb", "pass", pvpScore = 10.0) // base
-        val p2 = playerRepository.createPlayer("p2_lb", "pass", pvpScore = 10.0) // higher avg opp score
-        val p3 = playerRepository.createPlayer("p3_lb", "pass", pvpScore = 10.0) // same avg opp, lower guesses
-        val p4 = playerRepository.createPlayer("p4_lb", "pass", pvpScore = 10.0) // same opp & guesses, lower time
-        val p5 = playerRepository.createPlayer("p5_lb", "pass", pvpScore = 12.0) // highest total score
+        val p1 = playerDAO.createPlayer("p1_lb", "pass", pvpScore = 10.0) // base
+        val p2 = playerDAO.createPlayer("p2_lb", "pass", pvpScore = 10.0) // higher avg opp score
+        val p3 = playerDAO.createPlayer("p3_lb", "pass", pvpScore = 10.0) // same avg opp, lower guesses
+        val p4 = playerDAO.createPlayer("p4_lb", "pass", pvpScore = 10.0) // same opp & guesses, lower time
+        val p5 = playerDAO.createPlayer("p5_lb", "pass", pvpScore = 12.0) // highest total score
 
         // P1: avgOpp = 5.0, avgGuesses = 3.0, avgTime = 30.0
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "lb1", playerId = p1.id, opponentId = "opp", opponentUsername = "opp",
             opponentTotalScore = 5.0, result = "win", score = 1.0, myGuesses = 3, opponentGuesses = 4,
             myTime = 30.0, opponentTime = 40.0, mode = "pvp", secretWord = "A", date = "d"
         )
 
         // P2: avgOpp = 8.0, avgGuesses = 4.0, avgTime = 40.0
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "lb2", playerId = p2.id, opponentId = "opp", opponentUsername = "opp",
             opponentTotalScore = 8.0, result = "win", score = 1.0, myGuesses = 4, opponentGuesses = 5,
             myTime = 40.0, opponentTime = 50.0, mode = "pvp", secretWord = "B", date = "d"
         )
 
         // P3: avgOpp = 8.0, avgGuesses = 3.0, avgTime = 40.0
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "lb3", playerId = p3.id, opponentId = "opp", opponentUsername = "opp",
             opponentTotalScore = 8.0, result = "win", score = 1.0, myGuesses = 3, opponentGuesses = 4,
             myTime = 40.0, opponentTime = 50.0, mode = "pvp", secretWord = "C", date = "d"
         )
 
         // P4: avgOpp = 8.0, avgGuesses = 3.0, avgTime = 20.0
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "lb4", playerId = p4.id, opponentId = "opp", opponentUsername = "opp",
             opponentTotalScore = 8.0, result = "win", score = 1.0, myGuesses = 3, opponentGuesses = 4,
             myTime = 20.0, opponentTime = 50.0, mode = "pvp", secretWord = "D", date = "d"
         )
 
         // P5: highest score (12.0)
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "lb5", playerId = p5.id, opponentId = "opp", opponentUsername = "opp",
             opponentTotalScore = 1.0, result = "win", score = 1.0, myGuesses = 6, opponentGuesses = 6,
             myTime = 90.0, opponentTime = 90.0, mode = "pvp", secretWord = "E", date = "d"
@@ -2221,12 +2221,12 @@ class MatchServerTest {
 
     @Test
     fun testLeaderboard_PracticeDoesNotAffectRankings() {
-        val pA = playerRepository.createPlayer("alice_prac", "pass", pvpScore = 5.0)
-        val pB = playerRepository.createPlayer("bob_prac", "pass", pvpScore = 5.0)
+        val pA = playerDAO.createPlayer("alice_prac", "pass", pvpScore = 5.0)
+        val pB = playerDAO.createPlayer("bob_prac", "pass", pvpScore = 5.0)
 
         // Practice records must NEVER be added to match history repository
         // Only competitive pvp/pve matches exist
-        matchHistoryRepository.recordMatch(
+        matchHistoryDAO.recordMatch(
             matchId = "m_comp", playerId = pA.id, opponentId = pB.id, opponentUsername = "bob_prac",
             opponentTotalScore = 5.0, result = "win", score = 1.0, myGuesses = 3, opponentGuesses = 4,
             myTime = 25.0, opponentTime = 30.0, mode = "pvp", secretWord = "TESTS", date = "d"
@@ -2248,8 +2248,8 @@ class MatchServerTest {
         try {
             // First run: insert player and match record
             DatabaseFactory.init(jdbcUrl)
-            val pRepo1 = ExposedPlayerRepository()
-            val hRepo1 = ExposedMatchHistoryRepository()
+            val pRepo1 = PlayerDAO()
+            val hRepo1 = MatchHistoryDAO()
             val user = pRepo1.createPlayer("restart_user", "pass", pvpScore = 1.0)
             hRepo1.recordMatch(
                 matchId = "restart_match_1",
@@ -2270,7 +2270,7 @@ class MatchServerTest {
 
             // Simulate restart: re-init DB
             DatabaseFactory.init(jdbcUrl)
-            val hRepo2 = ExposedMatchHistoryRepository()
+            val hRepo2 = MatchHistoryDAO()
             val history = hRepo2.getHistoryForPlayer(user.id)
             assertEquals("History must be preserved across server restart", 1, history.size)
             assertEquals("restart_match_1", history[0].matchId)
@@ -2284,8 +2284,8 @@ class MatchServerTest {
 
     @Test
     fun testOpponentProgressSecurityDoesNotLeakGuessWord() {
-        val alice = playerRepository.createPlayer("alice_sec", "pass123")
-        val bob = playerRepository.createPlayer("bob_sec", "pass123")
+        val alice = playerDAO.createPlayer("alice_sec", "pass123")
+        val bob = playerDAO.createPlayer("bob_sec", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -2335,8 +2335,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test1_AForfeits_ALoss_BWin() {
-        val alice = playerRepository.createPlayer("alice_ff_1", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_1", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_1", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_1", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2376,8 +2376,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test2_BForfeits_BLoss_AWin() {
-        val alice = playerRepository.createPlayer("alice_ff_2", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_2", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_2", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_2", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2417,8 +2417,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test3_AForfeits_BDisconnectsNearlySimultaneously_SingleFinish_NoDraw() {
-        val alice = playerRepository.createPlayer("alice_ff_3", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_3", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_3", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_3", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2452,7 +2452,7 @@ class MatchServerTest {
             assertEquals(bob.id, finishedSession.winnerId)
             assertFalse(finishedSession.isDraw)
         }
-        val historyA = matchHistoryRepository.getHistoryForPlayer(alice.id, alice.username)
+        val historyA = matchHistoryDAO.getHistoryForPlayer(alice.id, alice.username)
         val matchRecA = historyA.find { it.matchId == matchId }
         assertNotNull("Match history must be recorded for Alice", matchRecA)
         assertEquals("loss", matchRecA?.result)
@@ -2462,8 +2462,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test4_AForfeitsAfterBGuesses_ALoss_BWin() {
-        val alice = playerRepository.createPlayer("alice_ff_4", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_4", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_4", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_4", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2500,8 +2500,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test5_AForfeits_HistoryA_Loss0_HistoryB_Win1() {
-        val alice = playerRepository.createPlayer("alice_ff_5", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_5", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_5", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_5", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2524,8 +2524,8 @@ class MatchServerTest {
         readMessageUntil(clientA, "MATCH_END")
 
         // Check DB history records
-        val historyA = matchHistoryRepository.getHistoryForPlayer(alice.id)
-        val historyB = matchHistoryRepository.getHistoryForPlayer(bob.id)
+        val historyA = matchHistoryDAO.getHistoryForPlayer(alice.id)
+        val historyB = matchHistoryDAO.getHistoryForPlayer(bob.id)
 
         assertEquals(1, historyA.size)
         assertEquals("loss", historyA[0].result)
@@ -2541,8 +2541,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test6_AForfeits_LeaderboardScoreBIncreasesBy1_ANotIncreased() {
-        val alice = playerRepository.createPlayer("alice_ff_6", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_6", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_6", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_6", "pass456")
         val initialScoreA = alice.totalScore
         val initialScoreB = bob.totalScore
 
@@ -2567,8 +2567,8 @@ class MatchServerTest {
         readMessageUntil(clientB, "MATCH_END")
         readMessageUntil(clientA, "MATCH_END")
 
-        val updatedA = playerRepository.findById(alice.id)!!
-        val updatedB = playerRepository.findById(bob.id)!!
+        val updatedA = playerDAO.findById(alice.id)!!
+        val updatedB = playerDAO.findById(bob.id)!!
 
         assertEquals(initialScoreA, updatedA.totalScore, 0.001)
         assertEquals(initialScoreB + 1.0, updatedB.totalScore, 0.001)
@@ -2579,8 +2579,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test7_AForfeits_BothClientsReceiveOpposingMatchEnd_ALoss_BWin() {
-        val alice = playerRepository.createPlayer("alice_ff_7", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_7", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_7", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_7", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)
@@ -2621,8 +2621,8 @@ class MatchServerTest {
 
     @Test
     fun testForfeit_Test8_ZeroGuesses_AForfeits_BStillWins_NoDraw() {
-        val alice = playerRepository.createPlayer("alice_ff_8", "pass123")
-        val bob = playerRepository.createPlayer("bob_ff_8", "pass456")
+        val alice = playerDAO.createPlayer("alice_ff_8", "pass123")
+        val bob = playerDAO.createPlayer("bob_ff_8", "pass456")
         val server = startServer(customTimeoutSec = 60)
 
         val clientA = TestTcpClient(server.port)

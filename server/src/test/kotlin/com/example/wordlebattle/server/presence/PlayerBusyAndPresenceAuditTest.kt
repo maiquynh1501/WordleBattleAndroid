@@ -3,8 +3,8 @@ package com.example.wordlebattle.server.presence
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.shared.protocol.LoginRequestPayload
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.MatchHistoryDAO
+import com.example.wordlebattle.server.db.PlayerDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import com.example.wordlebattle.shared.protocol.*
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +29,8 @@ import java.util.UUID
 
 class PlayerBusyAndPresenceAuditTest {
 
-    private lateinit var playerRepository: ExposedPlayerRepository
-    private lateinit var matchHistoryRepository: ExposedMatchHistoryRepository
+    private lateinit var playerDAO: PlayerDAO
+    private lateinit var matchHistoryDAO: MatchHistoryDAO
     private lateinit var controller: ServerController
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -108,12 +108,12 @@ class PlayerBusyAndPresenceAuditTest {
     @Before
     fun setup() {
         DatabaseFactory.init("jdbc:h2:mem:busy_fix_${System.currentTimeMillis()};DB_CLOSE_DELAY=-1")
-        playerRepository = ExposedPlayerRepository()
-        matchHistoryRepository = ExposedMatchHistoryRepository()
+        playerDAO = PlayerDAO()
+        matchHistoryDAO = MatchHistoryDAO()
         controller = ServerController(
-            playerRepository = playerRepository,
+            playerDAO = playerDAO,
             guessTimeoutSeconds = 2,
-            matchHistoryRepository = matchHistoryRepository
+            matchHistoryDAO = matchHistoryDAO
         )
     }
 
@@ -126,9 +126,9 @@ class PlayerBusyAndPresenceAuditTest {
     private fun startServer(customTimeoutSec: Int = 2): TestTcpServer {
         if (customTimeoutSec != controller.guessTimeoutSeconds) {
             controller = ServerController(
-            playerRepository = playerRepository,
+            playerDAO = playerDAO,
                 guessTimeoutSeconds = customTimeoutSec,
-                matchHistoryRepository = matchHistoryRepository
+                matchHistoryDAO = matchHistoryDAO
             )
         }
         val server = TestTcpServer(controller)
@@ -184,9 +184,9 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix1_DisconnectNotifiesBothMatchAndChallengeServices() {
-        val alice = playerRepository.createPlayer("alice_fix1", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix1", "pass123")
-        val charlie = playerRepository.createPlayer("charlie_fix1", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix1", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix1", "pass123")
+        val charlie = playerDAO.createPlayer("charlie_fix1", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -235,8 +235,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix2_DisconnectCalculatesScoreAndHistoryExactlyOnce() {
-        val alice = playerRepository.createPlayer("alice_fix2", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix2", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix2", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix2", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -260,14 +260,14 @@ class PlayerBusyAndPresenceAuditTest {
         readMessageUntil(clientB, "MATCH_END")
 
         // Bob won: score increased by 1.0 exactly once
-        val bobAfter = playerRepository.findById(bob.id)!!
+        val bobAfter = playerDAO.findById(bob.id)!!
         assertEquals(1.0, bobAfter.pvpScore, 0.001)
 
-        val historyBob = matchHistoryRepository.getHistoryForPlayer(bob.id)
+        val historyBob = matchHistoryDAO.getHistoryForPlayer(bob.id)
         assertEquals(1, historyBob.size)
         assertEquals("win", historyBob[0].result)
 
-        val historyAlice = matchHistoryRepository.getHistoryForPlayer(alice.id)
+        val historyAlice = matchHistoryDAO.getHistoryForPlayer(alice.id)
         assertEquals(1, historyAlice.size)
         assertEquals("loss", historyAlice[0].result)
 
@@ -279,7 +279,7 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix3_ReconnectCleansOldSessionAndPreservesNewSessionPresence() {
-        val alice = playerRepository.createPlayer("alice_fix3", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix3", "pass123")
         val server = startServer()
 
         val clientA1 = TestTcpClient(server.port)
@@ -311,8 +311,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix4_NormalMatchEndReleasesBusyToIdleImmediately() {
-        val alice = playerRepository.createPlayer("alice_fix4", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix4", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix4", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix4", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -359,8 +359,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix5_CancelInviteRemovesPendingInviteAndClosesTargetDialog() {
-        val alice = playerRepository.createPlayer("alice_fix5", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix5", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix5", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix5", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -408,9 +408,9 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix6_ConcurrentInvitesToSameTargetOnlyCreatesOneMatch() {
-        val alice = playerRepository.createPlayer("alice_fix6", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix6", "pass123")
-        val charlie = playerRepository.createPlayer("charlie_fix6", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix6", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix6", "pass123")
+        val charlie = playerDAO.createPlayer("charlie_fix6", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -453,8 +453,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix7_PvePracticePlayerStatusReportsBusyAndReleasesToIdle() {
-        val alice = playerRepository.createPlayer("alice_fix7", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix7", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix7", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix7", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -503,8 +503,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testFix8_ClientCannotForceIdleWhileInActivePvpMatch() {
-        val alice = playerRepository.createPlayer("alice_fix8", "pass123")
-        val bob = playerRepository.createPlayer("bob_fix8", "pass123")
+        val alice = playerDAO.createPlayer("alice_fix8", "pass123")
+        val bob = playerDAO.createPlayer("bob_fix8", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -538,8 +538,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testPvePracticeAndPvpBusyInviteRejectionImmediate() {
-        val alice = playerRepository.createPlayer("alice_pve_test", "pass123")
-        val bob = playerRepository.createPlayer("bob_pve_test", "pass123")
+        val alice = playerDAO.createPlayer("alice_pve_test", "pass123")
+        val bob = playerDAO.createPlayer("bob_pve_test", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -589,8 +589,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testPendingInviteCancelledImmediatelyWhenTargetTransitionsToBusy() {
-        val alice = playerRepository.createPlayer("alice_trans_test", "pass123")
-        val bob = playerRepository.createPlayer("bob_trans_test", "pass123")
+        val alice = playerDAO.createPlayer("alice_trans_test", "pass123")
+        val bob = playerDAO.createPlayer("bob_trans_test", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -626,9 +626,9 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testResultScreenKeepsPlayerBusyAndRejectsInviteImmediately() {
-        val alice = playerRepository.createPlayer("alice_res_test", "pass123")
-        val bob = playerRepository.createPlayer("bob_res_test", "pass123")
-        val charlie = playerRepository.createPlayer("charlie_res_test", "pass123")
+        val alice = playerDAO.createPlayer("alice_res_test", "pass123")
+        val bob = playerDAO.createPlayer("bob_res_test", "pass123")
+        val charlie = playerDAO.createPlayer("charlie_res_test", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -688,8 +688,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testRematchLifecyclePreservesBusyUntilLeft() {
-        val alice = playerRepository.createPlayer("alice_rm_reg", "pass123")
-        val bob = playerRepository.createPlayer("bob_rm_reg", "pass123")
+        val alice = playerDAO.createPlayer("alice_rm_reg", "pass123")
+        val bob = playerDAO.createPlayer("bob_rm_reg", "pass123")
         val server = startServer(customTimeoutSec = 30)
 
         val clientA = TestTcpClient(server.port)
@@ -777,8 +777,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testMutualSimultaneousInvitesDoNotCreateDuplicateMatches() {
-        val alice = playerRepository.createPlayer("alice_mut_reg", "pass123")
-        val bob = playerRepository.createPlayer("bob_mut_reg", "pass123")
+        val alice = playerDAO.createPlayer("alice_mut_reg", "pass123")
+        val bob = playerDAO.createPlayer("bob_mut_reg", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)
@@ -823,7 +823,7 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testPveMatchResultIdempotencyPreventsDoubleScoring() {
-        val player = playerRepository.createPlayer("pve_idem_reg", "pass123")
+        val player = playerDAO.createPlayer("pve_idem_reg", "pass123")
         val server = startServer()
 
         val client = TestTcpClient(server.port)
@@ -844,7 +844,7 @@ class PlayerBusyAndPresenceAuditTest {
         val ack1 = readMessageUntil(client, "PVE_MATCH_RESULT_ACK")
         assertNotNull(ack1)
 
-        val after1 = playerRepository.findById(player.id)!!
+        val after1 = playerDAO.findById(player.id)!!
         assertEquals("Score after 1st win is 1.0", 1.0, after1.pveScore, 0.001)
 
         // Send 2nd time (e.g. retry / reconnect sync)
@@ -852,10 +852,10 @@ class PlayerBusyAndPresenceAuditTest {
         val ack2 = readMessageUntil(client, "PVE_MATCH_RESULT_ACK")
         assertNotNull(ack2)
 
-        val after2 = playerRepository.findById(player.id)!!
+        val after2 = playerDAO.findById(player.id)!!
         assertEquals("Score after duplicate win MUST remain 1.0", 1.0, after2.pveScore, 0.001)
 
-        val history = matchHistoryRepository.getHistoryForPlayer(player.id)
+        val history = matchHistoryDAO.getHistoryForPlayer(player.id)
         assertEquals("History must contain exactly 1 record for this matchId", 1, history.size)
 
         client.close()
@@ -866,8 +866,8 @@ class PlayerBusyAndPresenceAuditTest {
     // =========================================================================
     @Test
     fun testDisconnectAtMenuAndLobbyCleansUpSessionProperly() {
-        val alice = playerRepository.createPlayer("alice_disc_reg", "pass123")
-        val bob = playerRepository.createPlayer("bob_disc_reg", "pass123")
+        val alice = playerDAO.createPlayer("alice_disc_reg", "pass123")
+        val bob = playerDAO.createPlayer("bob_disc_reg", "pass123")
         val server = startServer()
 
         val clientA = TestTcpClient(server.port)

@@ -2,8 +2,8 @@ package com.example.wordlebattle.server
 
 import com.example.wordlebattle.server.controller.ServerController
 import com.example.wordlebattle.server.db.DatabaseFactory
-import com.example.wordlebattle.server.db.ExposedMatchHistoryRepository
-import com.example.wordlebattle.server.db.ExposedPlayerRepository
+import com.example.wordlebattle.server.db.MatchHistoryDAO
+import com.example.wordlebattle.server.db.PlayerDAO
 import com.example.wordlebattle.server.network.ClientConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,8 +21,8 @@ const val PVP_RECONNECT_GRACE_MS = 15_000L
 fun main() = runBlocking {
     DatabaseFactory.init()
     val controller = ServerController(
-        playerRepository = ExposedPlayerRepository(),
-        matchHistoryRepository = ExposedMatchHistoryRepository(),
+        playerDAO = PlayerDAO(),
+        matchHistoryDAO = MatchHistoryDAO(),
         reconnectGraceMs = PVP_RECONNECT_GRACE_MS
     )
 

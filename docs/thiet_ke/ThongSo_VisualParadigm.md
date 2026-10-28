@@ -20,13 +20,13 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
   - [S4. Kịch bản UC-06 – Xem bảng xếp hạng](#s4-kịch-bản-uc-06--xem-bảng-xếp-hạng)
 - [A. THIẾT KẾ LỚP THỰC THỂ (vẽ chung 1 lần – lấy nguyên từ code)](#a-thiết-kế-lớp-thực-thể-vẽ-chung-1-lần--lấy-nguyên-từ-code)
   - [A1. Bước 1–4 (phần chữ ghi trong báo cáo, đúng với code)](#a1-bước-14-phần-chữ-ghi-trong-báo-cáo-đúng-với-code)
-  - [A2. Các lớp thực thể phía server (server/model, mỗi lớp một file), đúng thuộc tính trong code](#a2-các-lớp-thực-thể-phía-server-servermodel-mỗi-lớp-một-file-đúng-thuộc-tính-trong-code)
-  - [A2b. Các lớp thực thể phía client (app/.../data/model, đúng thuộc tính trong code)](#a2b-các-lớp-thực-thể-phía-client-appdatamodel-đúng-thuộc-tính-trong-code)
+  - [A2. Các lớp trong package chung shared/model (module :shared, mỗi lớp một file)](#a2-các-lớp-trong-package-chung-sharedmodel-module-shared-mỗi-lớp-một-file)
+  - [A2b. Các lớp trong package server/model (chỉ server dùng, mỗi lớp một file)](#a2b-các-lớp-trong-package-servermodel-chỉ-server-dùng-mỗi-lớp-một-file)
   - [A3. Quan hệ (theo Hình 4.1: chỉ aggregation / composition / generalization; đều có trong code)](#a3-quan-hệ-theo-hình-41-chỉ-aggregation--composition--generalization-đều-có-trong-code)
   - [A4. Quy tắc: lớp thực thể chung bao trùm lớp thực thể của từng chức năng](#a4-quy-tắc-lớp-thực-thể-chung-bao-trùm-lớp-thực-thể-của-từng-chức-năng)
 - [B. THIẾT KẾ CSDL (vẽ chung 1 lần – đúng code)](#b-thiết-kế-csdl-vẽ-chung-1-lần--đúng-code)
   - [B1. CSDL server – CSDL chính của hệ thống (H2 + Exposed, khai báo trong server/db/DatabaseFactory.kt)](#b1-csdl-server--csdl-chính-của-hệ-thống-h2--exposed-khai-báo-trong-serverdbdatabasefactorykt)
-  - [B2. CSDL cục bộ trên điện thoại – bản sao, không phải CSDL chính (Room, data/local/AppDatabase.kt, tên wordle_battle_db, version 5)](#b2-csdl-cục-bộ-trên-điện-thoại--bản-sao-không-phải-csdl-chính-room-datalocalappdatabasekt-tên-wordle_battle_db-version-5)
+  - [B2. Client không có CSDL riêng](#b2-client-không-có-csdl-riêng)
   - [B3. Phần chữ trong báo cáo: 5 bước của giáo trình dẫn đến các bảng trên](#b3-phần-chữ-trong-báo-cáo-5-bước-của-giáo-trình-dẫn-đến-các-bảng-trên)
   - [B4. Rà soát thiết kế CSDL theo checklist giáo trình (Bảng 6.4, mục 14–18)](#b4-rà-soát-thiết-kế-csdl-theo-checklist-giáo-trình-bảng-64-mục-1418)
 - [C. UC-03 – CHƠI TRẬN PvP THỜI GIAN THỰC](#c-uc-03--chơi-trận-pvp-thời-gian-thực)
@@ -77,21 +77,20 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
 
 ### Lớp thực thể (Entity): dữ liệu
 
+> Theo yêu cầu của thầy, **mỗi lớp thực thể chỉ có một bản**. Các lớp dùng ở cả hai phía nằm trong module chung `:shared` (`shared/model/`), cả app Android lẫn server cùng dùng. Các lớp chỉ server cần (trận đang diễn ra, lời mời, phiên online) nằm ở `server/model/`. Client không có CSDL riêng: mọi dữ liệu đều do server lưu.
+
 | Lớp | Ở đâu | Làm gì |
 |---|---|---|
-| **ServerPlayerEntity** | server, `model/ServerPlayerEntity.kt` | Một người chơi lưu trong bảng `tblPlayer`: tên, mật khẩu đã băm, điểm PvP, điểm PvE, tổng điểm |
-| **ServerMatchRecord** | server, `model/ServerMatchRecord.kt` | Một dòng lịch sử đấu trong bảng `tblMatchHistory`. Mỗi trận PvP có 2 dòng (mỗi người một dòng), mỗi ván PvE có 1 dòng: đối thủ, kết quả, điểm nhận, số lượt, thời gian, từ bí mật |
-| **PendingInvitation** | server, `model/PendingInvitation.kt` | Lời mời thách đấu đang chờ trả lời: giữ phiên online của người mời (`inviter`) và người được mời (`target`), lúc nào mời. Kèm hẹn giờ 15 giây (`timeoutJob`) để tự hủy |
-| **MatchSession** | server, `model/MatchSession.kt` | Một trận PvP đang diễn ra: từ bí mật, trạng thái của 2 người chơi, trạng thái trận (đang chơi / kết thúc), người thắng, có hòa không. Có hàm `shouldFinish()` và `determineResult()` để quyết định kết quả |
-| **PlayerMatchState** | server, `model/PlayerMatchState.kt` | Trạng thái của 1 người trong trận: các từ đã đoán, kết quả màu, đã đoán đúng chưa, đã bỏ cuộc / mất kết nối chưa, số lượt bị hết giờ |
-| **PlayerSession** | server, `model/PlayerSession.kt` | Một người đang online: giữ bản sao người chơi (`player : ServerPlayerEntity`, điểm luôn được cập nhật), kết nối socket, trạng thái `idle` (rảnh) / `busy` (đang chơi) |
-| **LeaderboardEntryDto** | server, `model/LeaderboardEntryDto.kt` | Một dòng bảng xếp hạng do server tính rồi gửi về client: tổng điểm, TB điểm đối thủ, TB lượt thắng, TB giây thắng, số ván, số thắng |
-| **Player** | client, `data/model/Player.kt` | Người chơi đang đăng nhập trên điện thoại: thông tin, điểm, và danh sách lịch sử (`gameHistory`) |
-| **GameRecord** | client, `data/model/GameRecord.kt` | Một ván đã chơi, lưu ở bảng Room `tblGameRecord`. Có thêm `syncStatus` (PENDING / SYNCED) để biết ván PvE đã gửi lên server chưa |
-| **GameOpponent** | client, `data/model/GameOpponent.kt` (khai báo bằng `interface`) | Lớp cha chung cho "đối thủ" (id, tên, điểm), để màn chơi dùng được cho cả người lẫn bot |
-| **OnlinePlayer** | client, `data/model/OnlinePlayer.kt` | Một dòng trong danh sách người chơi online ở sảnh PvP: tên, điểm, trạng thái (`idle` rảnh / `busy` bận / `offline`) |
-| **BotPlayer** | client, `data/model/BotPlayer.kt` | Bot đối thủ PvE. Có 3 bot cố định: "Bot - Dễ", "Bot - Trung bình", "Bot - Khó" |
-| **LeaderboardEntry** | client, `data/model/LeaderboardEntry.kt` | Dòng bảng xếp hạng phía client (chép từ `LeaderboardEntryDto`), có thêm cờ `isMe` để tô màu dòng của mình |
+| **Player** | chung, `shared/model/Player.kt` | Một người chơi (bảng `tblPlayer`): tên, mật khẩu đã băm, điểm PvP, điểm PvE, tổng điểm. Server đọc / ghi CSDL; client chỉ giữ người đang đăng nhập trong bộ nhớ |
+| **MatchRecord** | chung, `shared/model/MatchRecord.kt` | Kết quả một ván của một người chơi (bảng `tblMatchHistory`). Mỗi trận PvP có 2 bản ghi (mỗi người một), mỗi ván PvE hoặc luyện tập có 1: đối thủ, kết quả, điểm nhận, số lượt, thời gian, chế độ (`pvp` / `pve` / `practice`), từ bí mật |
+| **LeaderboardEntry** | chung, `shared/model/LeaderboardEntry.kt` | Một dòng bảng xếp hạng do server tính rồi gửi về: tổng điểm, TB điểm đối thủ, TB lượt thắng, TB giây thắng, số ván, số thắng, cờ `isMe` để tô màu dòng của mình |
+| **GameOpponent** | chung, `shared/model/GameOpponent.kt` (khai báo bằng `interface`) | Lớp cha chung cho "đối thủ" (id, tên, điểm), để màn chơi dùng được cho cả người lẫn bot |
+| **OnlinePlayer** | chung, `shared/model/OnlinePlayer.kt` | Một người chơi trong danh sách ở sảnh PvP: tên, điểm, trạng thái (`idle` rảnh / `busy` bận / `offline`). Server gửi xuống đúng lớp này |
+| **BotPlayer** | chung, `shared/model/BotPlayer.kt` | Bot đối thủ PvE. Có 3 bot cố định: "Bot - Dễ", "Bot - Trung bình", "Bot - Khó" |
+| **PendingInvitation** | server, `server/model/PendingInvitation.kt` | Lời mời thách đấu đang chờ trả lời: giữ phiên online của người mời (`inviter`) và người được mời (`target`), lúc nào mời. Kèm hẹn giờ 15 giây (`timeoutJob`) để tự hủy |
+| **MatchSession** | server, `server/model/MatchSession.kt` | Một trận PvP đang diễn ra: từ bí mật, trạng thái của 2 người chơi, trạng thái trận, người thắng, có hòa không. `shouldFinish()` dừng trận ngay khi có người đoán đúng; `determineResult()` chọn người thắng |
+| **PlayerMatchState** | server, `server/model/PlayerMatchState.kt` | Trạng thái của 1 người trong trận: các từ đã đoán, kết quả màu, đã đoán đúng chưa, đã bỏ cuộc / mất kết nối chưa, số lượt bị hết giờ |
+| **PlayerSession** | server, `server/model/PlayerSession.kt` | Một người đang online: giữ người chơi (`player : Player`, điểm luôn được cập nhật), kết nối socket, trạng thái `idle` / `busy` |
 
 ### Lớp dữ liệu phụ trợ (không phải lớp thực thể)
 
@@ -99,13 +98,12 @@ Tài liệu này làm theo giáo trình: đặc tả theo Chương 3 (mục 3.1.
 |---|---|---|
 | **GuessResult** | client, `data/dictionary/GuessResult.kt` | Một hàng trên bảng 6×5: từ đã đoán và màu 5 ô. Được `GameViewModel` tạo, `BoardView` vẽ, bot dùng để chọn từ tiếp |
 | **GameResultData** | client, `ui/game/GameViewModel.kt` | Gói 3 giá trị cho màn kết quả: ai thắng, điểm nhận, từ bí mật |
-| **PlayerEntity** | client, `data/local/PlayerEntity.kt` | Dạng lưu của `Player` vào bảng Room `tblPlayer` trên điện thoại |
 
 ### Enum: kiểu có giá trị cố định
 
 | Enum | Làm gì |
 |---|---|
-| **SkillLevel** | Độ khó của bot: Dễ / Trung bình / Khó |
+| **SkillLevel** | Độ khó của bot: Dễ / Trung bình / Khó (module chung, `shared/model/SkillLevel.kt`) |
 | **TileStatus** | Màu ô chữ: xanh (đúng vị trí) / vàng (sai vị trí) / xám (không có) / trống / đang gõ |
 | **MatchStatus** | Trạng thái trận PvP trên server: chờ / đang chơi / kết thúc |
 | **GameType** | Loại ván: luyện tập / PvE / PvP |
@@ -141,7 +139,7 @@ Theo slide "Quan hệ giữa các lớp" của giáo trình: mỗi lớp View c�
 | PvELobbyFragment | `fragment_pve_lobby.xml` | D2 |
 | GameFragment | `fragment_game.xml` (mỗi ô chữ của `BoardView` là `item_tile.xml`) | C2, D2 |
 | ResultBottomSheetFragment | `bottom_sheet_result.xml` | C2, D2 |
-| ExitBottomSheetFragment | `bottom_sheet_exit.xml` | C2, D2 |
+| ExitBottomSheetFragment | `bottom_sheet_exit.xml` | (chỉ dùng ở ngoại lệ bỏ cuộc, không vẽ) |
 | LeaderboardFragment | `fragment_leaderboard.xml` | E2 |
 | LeaderboardAdapter | `item_leaderboard_entry.xml` | E2 |
 | LoginFragment | `fragment_login.xml` | (đăng nhập, không thuộc UC-03/04/06) |
@@ -346,9 +344,9 @@ Theo slide "Quan hệ giữa các lớp" của giáo trình: mỗi lớp View c�
 | **PvPLobbyViewModel** | client | Tải danh sách online và lịch sử PvP; gửi / hủy / chấp nhận / từ chối lời mời |
 | **PvELobbyViewModel** | client | Giữ độ khó đang chọn; tải lịch sử và thống kê PvE |
 | **GameViewModel** | client | Điều khiển một ván: nhận phím, kiểm tra và chấm từ (PvE), chạy bot, đếm giờ, gửi lượt đoán và nhận kết quả từ server (PvP), xác định thắng thua, lưu kết quả, tái đấu, bỏ cuộc |
-| **LeaderboardViewModel** | client | Yêu cầu server gửi bảng xếp hạng; trong lúc chờ (hoặc khi mất mạng) hiện tạm bảng tính từ dữ liệu trên máy, có dữ liệu server thì thay bằng bảng của server; đánh dấu dòng của mình |
-| **ClientController** | client | Lớp điều khiển duy nhất phía client (một bản cho cả app, `data/controller/ClientController.kt`). Mọi ViewModel chỉ gọi lớp này. Gồm: đăng nhập / đăng ký và phiên trên máy (`signIn`, `signUp`, `getSessionPlayer`, `connectSession`); gửi mọi yêu cầu lên server (mời, đoán từ, tái đấu, lấy BXH, lịch sử, gửi kết quả PvE…) và xử lý mọi gói tin server gửi về (`handleIncomingMessage`); lưu ván và điểm vào Room (`saveGameResult`); bảng xếp hạng tạm trên máy (`getLocalLeaderboard`); danh sách 3 bot (`getBotForSkill`) |
-| **ServerController** | server | Lớp điều khiển duy nhất phía server (`controller/ServerController.kt`). Nhận mọi gói tin từ client (`handleMessage`) rồi tự xử lý: đăng nhập / đăng ký, danh sách người đang online, lời mời (hủy sau 15 giây), trận PvP (chấm lượt, hẹn giờ 30 giây mỗi lượt, kết thúc trận, ghi lịch sử và cộng điểm, tái đấu, 15 giây kết nối lại khi rớt mạng), kết quả PvE, lịch sử và bảng xếp hạng |
+| **LeaderboardViewModel** | client | Yêu cầu server gửi bảng xếp hạng, nhận bảng của server và đánh dấu dòng của mình |
+| **ClientController** | client | Lớp điều khiển duy nhất phía client (một bản cho cả app, `data/controller/ClientController.kt`). Mọi ViewModel chỉ gọi lớp này. Gồm: đăng nhập / đăng ký (`signIn`, `signUp`, `getSessionPlayer`, `connectSession`); gửi mọi yêu cầu lên server (mời, đoán từ, tái đấu, lấy BXH, lịch sử, gửi kết quả PvE…) và xử lý mọi gói tin server gửi về (`handleIncomingMessage`); giữ trong bộ nhớ người đang đăng nhập (`currentPlayer`), lịch sử (`serverHistory`) và bảng xếp hạng (`serverLeaderboard`) do server gửi về; gửi kết quả ván PvE / luyện tập lên server (`sendGameResult`); danh sách 3 bot (`getBotForSkill`). Không có CSDL trên máy |
+| **ServerController** | server | Lớp điều khiển duy nhất phía server (`controller/ServerController.kt`). Nhận mọi gói tin từ client (`handleMessage`) rồi tự xử lý: đăng nhập / đăng ký, danh sách người đang online, lời mời (hủy sau 15 giây), trận PvP (chấm lượt, hẹn giờ 30 giây mỗi lượt, kết thúc trận, ghi lịch sử và cộng điểm, tái đấu, 15 giây kết nối lại khi rớt mạng), kết quả PvE và luyện tập, lịch sử và bảng xếp hạng |
 
 Hai lớp tiện ích mạng không phải Control và không vẽ trên biểu đồ (gộp vào đường nối TCP): `TcpSocketClient` (client, giữ kết nối TCP, gửi / nhận từng dòng JSON UTF-8, PING 10 giây một lần, tự kết nối lại) và `ClientConnection` (server, một kết nối socket của một client).
 
@@ -356,14 +354,11 @@ Hai lớp tiện ích mạng không phải Control và không vẽ trên biểu 
 
 | Lớp | Phía | Làm gì |
 |---|---|---|
-| **DAO** | server | Lớp cha của các DAO server (`server/db/DAO.kt`), giữ kết nối CSDL `con : Database` do `DatabaseFactory.init()` mở. `ExposedPlayerRepository`, `ExposedMatchHistoryRepository` kế thừa lớp này |
-| **DAO** | client | Lớp cha của các DAO Room (`data/local/DAO.kt`), giữ kết nối `con : RoomDatabase` (Room truyền `AppDatabase` vào khi tạo DAO). `PlayerDao`, `GameRecordDao` kế thừa lớp này |
-| **PlayerRepository** | server | Đọc / ghi bảng `tblPlayer`: lấy danh sách người chơi, tìm theo id, cộng điểm PvP (`addPvpScore`), cộng điểm PvE (`recordPveResult`) |
-| **MatchHistoryRepository** | server | Đọc / ghi bảng `tblMatchHistory`: lưu một trận (`recordMatch`, không cho ghi trùng), lấy lịch sử của một người, lấy toàn bộ lịch sử để tính BXH |
+| **DAO** | server | Lớp cha của các DAO server (`server/db/DAO.kt`), giữ kết nối CSDL `con : Database` do `DatabaseFactory.init()` mở. `PlayerDAO`, `MatchHistoryDAO` kế thừa lớp này |
+| **PlayerDAO** | server | Đọc / ghi bảng `tblPlayer`: lấy danh sách người chơi, tìm theo id, cộng điểm PvP (`addPvpScore`), cộng điểm PvE (`recordPveResult`) |
+| **MatchHistoryDAO** | server | Đọc / ghi bảng `tblMatchHistory`: lưu một ván (`recordMatch`, không cho ghi trùng), lấy lịch sử của một người, lấy toàn bộ lịch sử PvP và PvE để tính BXH (ván luyện tập không tính) |
 | **ServerWordleDictionary** | server | Kho từ của server: chọn từ bí mật ngẫu nhiên, kiểm tra từ hợp lệ, chấm màu (PvP) |
 | **WordleDictionary** | client | Kho từ của client: chọn từ, kiểm tra từ, chấm màu (PvE), và chiến lược chọn từ của bot theo độ khó (`botPickWord`) |
-| **GameRecordDao** | client | Truy vấn bảng Room `tblGameRecord`: thêm bản ghi, lấy lịch sử của một người, đánh dấu đã đồng bộ, lấy các ván PvE chưa gửi |
-| **PlayerDao** | client | Truy vấn bảng Room `tblPlayer`: đọc / cập nhật thông tin và điểm của người chơi trên máy, lấy mọi người chơi (cho bảng xếp hạng tạm) |
 
 ---
 
@@ -400,7 +395,7 @@ Những chức năng không đề cập đến thì mặc định không thuộc
 
 *Các chức năng không thuộc phần cá nhân (tóm tắt):*
 - Đăng kí / đăng nhập: khách nhập tên đăng nhập, mật khẩu (và địa chỉ server) → hệ thống kiểm tra trên server → thành công thì vào màn hình chính, sai thì báo lỗi.
-- Luyện tập: người chơi chọn Luyện tập → bấm Bắt đầu → đoán từ bí mật trong 6 lượt, đồng hồ chỉ đếm thời gian chơi → hệ thống hiện kết quả, không cộng điểm.
+- Luyện tập: người chơi chọn Luyện tập → bấm Bắt đầu → đoán từ bí mật trong 6 lượt, đồng hồ chỉ đếm thời gian chơi → hệ thống hiện kết quả; server lưu ván vào lịch sử nhưng không cộng điểm.
 - Xem lịch sử đấu: ở sảnh đối kháng (hoặc màn chơi với máy), hệ thống hiện thống kê và danh sách các trận đối kháng (hoặc các ván đấu với máy) của người chơi, mới nhất trước.
 
 *Các chức năng cá nhân (mô tả chi tiết):*
@@ -421,7 +416,7 @@ Nhóm thông tin liên quan đến thách đấu và trận đấu:
 - Lời mời thách đấu: người mời, người được mời, thời điểm mời (hết hạn sau 15 giây).
 - Trận đấu: mã trận, từ bí mật, hai người chơi, trạng thái trận (đang chơi / đã kết thúc), thời điểm bắt đầu, thời điểm kết thúc, người thắng hoặc hòa, thời gian mỗi lượt.
 - Lượt đoán: từ đã đoán, màu của 5 ô.
-- Kết quả trận (lịch sử đấu) của một người chơi: mã trận, người chơi, đối thủ, chế độ (đối kháng / đấu với máy), kết quả (thắng / hòa / thua), điểm nhận, số lượt và thời gian của mình, số lượt và thời gian của đối thủ, từ bí mật, thời điểm.
+- Kết quả trận (lịch sử đấu) của một người chơi: mã trận, người chơi, đối thủ, chế độ (đối kháng / đấu với máy / luyện tập), kết quả (thắng / hòa / thua), điểm nhận, số lượt và thời gian của mình, số lượt và thời gian của đối thủ, từ bí mật, thời điểm.
 
 Nhóm thông tin liên quan đến thống kê:
 - Bảng xếp hạng: mỗi người chơi một dòng gồm tổng điểm, số ván, số thắng, điểm trung bình của các đối thủ đã gặp, số lượt trung bình khi thắng, thời gian trung bình khi thắng.
@@ -455,9 +450,9 @@ Nhóm thông tin liên quan đến thống kê:
 | Use case | Chơi trận PvE với bot |
 | Actor | Người chơi (Player) |
 | Tiền điều kiện | Player đã đăng nhập |
-| Hậu điều kiện | Ván được lưu vào máy (Room); kết quả được gửi lên server, server ghi 1 bản ghi `tblMatchHistory` và cộng điểm PvE |
+| Hậu điều kiện | Kết quả ván được gửi lên server; server ghi 1 bản ghi `tblMatchHistory` và cộng điểm PvE (máy không lưu gì) |
 | Kịch bản chính | 1. Tại màn hình chính, Player bấm thẻ **Chơi với Bot**.<br>2. Màn PvE hiện: 3 nút độ khó Dễ / Trung bình / Khó, nút **BẮT ĐẦU PvE**, thống kê và lịch sử PvE.<br>3. Player chọn **Khó** rồi bấm **BẮT ĐẦU PvE**.<br>4. Màn chơi hiện: đồng hồ 30 giây, bảng của "Bot - Khó", bảng của mình, bàn phím.<br>5. Player gõ 5 chữ và bấm ENTER; hàng vừa đoán đổi màu. Bot tự đoán trên bảng của nó sau mỗi 3–8 giây.<br>6. Lặp bước 5 đến khi một bên đoán đúng hoặc cả hai hết 6 lượt.<br>7. Bảng kết quả hiện: thắng/thua/hòa, từ bí mật, điểm, số lượt, thời gian.<br>8. Player bấm **VỀ MENU**; app quay lại màn chơi với bot, thống kê và lịch sử PvE có ván vừa chơi. |
-| Ngoại lệ | 5a. Từ chưa đủ 5 chữ: "Cần đủ 5 chữ cái!", không mất lượt.<br>5b. Từ không hợp lệ: "Từ không hợp lệ!", không mất lượt.<br>5c. Hết 30 giây: nếu đang gõ đủ 5 chữ hợp lệ thì tự gửi, nếu không thì mất lượt.<br>6a. Player bấm thoát và chọn **Bỏ cuộc** khi chưa đoán xong: ván kết thúc, Player thua.<br>7a. Không kết nối được server: ván vẫn lưu trên máy với trạng thái `PENDING`; khi kết nối lại, app tự gửi lên server và chỉ đánh dấu `SYNCED` khi server xác nhận (`PVE_MATCH_RESULT_ACK`).<br>7b. Server nhận trùng kết quả một ván (cùng `match_id`): không cộng điểm lần hai. |
+| Ngoại lệ | 5a. Từ chưa đủ 5 chữ: "Cần đủ 5 chữ cái!", không mất lượt.<br>5b. Từ không hợp lệ: "Từ không hợp lệ!", không mất lượt.<br>5c. Hết 30 giây: nếu đang gõ đủ 5 chữ hợp lệ thì tự gửi, nếu không thì mất lượt.<br>6a. Player bấm thoát và chọn **Bỏ cuộc** khi chưa đoán xong: ván kết thúc, Player thua.<br>7a. Không kết nối được server: bảng kết quả vẫn hiện, kèm thông báo "Chưa kết nối server, kết quả không được lưu."; ván đó không được lưu và không được cộng điểm.<br>7b. Server nhận trùng kết quả một ván (cùng `match_id`): không cộng điểm lần hai. |
 
 ### S4. Kịch bản UC-06 – Xem bảng xếp hạng
 
@@ -468,56 +463,59 @@ Nhóm thông tin liên quan đến thống kê:
 | Tiền điều kiện | Player đã đăng nhập |
 | Hậu điều kiện | Không thay đổi dữ liệu |
 | Kịch bản chính | 1. Tại màn hình chính, Player bấm **Bảng xếp hạng**.<br>2. Màn bảng xếp hạng hiện số người chơi và danh sách: hạng (3 hạng đầu có huy chương), tên, số ván, số thắng, tổng điểm, điểm TB đối thủ, số lượt TB khi thắng, thời gian TB khi thắng; dòng của Player có chữ "(bạn)" và được tô màu.<br>3. Player bấm **Quay lại**; hệ thống trở về màn hình chính. |
-| Ngoại lệ | 2a. Chưa nhận được dữ liệu từ server hoặc mất kết nối: hiện tạm bảng xếp hạng tính từ dữ liệu trên máy (Room); khi dữ liệu server về thì thay bằng bảng của server.<br>2b. Hai người bằng tổng điểm: xếp theo điểm TB đối thủ đã gặp, rồi số lượt TB khi thắng, rồi thời gian TB khi thắng, rồi tên. |
+| Ngoại lệ | 2a. Mất kết nối tới server: bảng xếp hạng chưa có dữ liệu (máy không lưu bảng riêng); khi kết nối lại và server trả lời thì bảng hiện ra.<br>2b. Hai người bằng tổng điểm: xếp theo điểm TB đối thủ đã gặp, rồi số lượt TB khi thắng, rồi thời gian TB khi thắng, rồi tên. |
 
 ---
 
 ## A. THIẾT KẾ LỚP THỰC THỂ (vẽ chung 1 lần – lấy nguyên từ code)
 
-Biểu đồ gồm **2 package giống code**: `server/model` (7 lớp thực thể và enum `MatchStatus`, mỗi lớp một file) và `app/.../data/model` (phía **client**, Android), giống giáo trình đặt lớp thực thể chung trong gói `model` (mục 4.3.3). Mọi tên lớp, thuộc tính, kiểu dữ liệu và đường nối đều lấy đúng từ code.
+Theo yêu cầu của thầy, **mỗi lớp thực thể chỉ có một bản, client và server dùng chung**. Biểu đồ gồm **2 package giống code**:
+- `shared/model` (module chung `:shared`, cả app Android lẫn server cùng dùng): `Player`, `MatchRecord`, `LeaderboardEntry`, `GameOpponent`, `OnlinePlayer`, `BotPlayer` và enum `SkillLevel`.
+- `server/model` (chỉ server cần, vì đây là trạng thái lúc đang chơi do server làm trọng tài): `PlayerSession`, `PendingInvitation`, `MatchSession`, `PlayerMatchState` và enum `MatchStatus`.
 
-Các lớp được trích từ danh từ trong mô tả hệ thống (giáo trình mục 3.2.2): người chơi, trận đấu, lời mời, lịch sử đấu, bot, bảng xếp hạng. Để người đọc dễ theo dõi, khi vẽ có thể xếp 13 lớp thành 4 nhóm (đặt gần nhau trên biểu đồ, không phải package riêng):
+Giống giáo trình đặt lớp thực thể chung trong gói `model` (mục 4.3.3). Mọi tên lớp, thuộc tính, kiểu dữ liệu và đường nối đều lấy đúng từ code.
+
+Các lớp được trích từ danh từ trong mô tả hệ thống (giáo trình mục 3.2.2): người chơi, trận đấu, lời mời, kết quả trận (lịch sử đấu), bot, bảng xếp hạng. Khi vẽ có thể xếp 10 lớp thành 4 nhóm (đặt gần nhau trên biểu đồ, không phải package riêng):
 
 | Nhóm | Lớp | Ghi chú |
 |---|---|---|
-| Lưu bền (có bảng CSDL) | `ServerPlayerEntity`, `ServerMatchRecord` (server); `Player`, `GameRecord` (client, bản sao trên máy) | Thành bảng ở mục B |
-| Chỉ tồn tại khi đang chơi | `PlayerSession`, `PendingInvitation`, `MatchSession`, `PlayerMatchState` (server); `OnlinePlayer` (client) | Nằm trong RAM; kết quả trận được ghi sang `ServerMatchRecord` |
+| Lưu bền (có bảng CSDL trên server) | `Player`, `MatchRecord` | Thành bảng ở mục B |
+| Chỉ tồn tại khi đang chơi | `PlayerSession`, `PendingInvitation`, `MatchSession`, `PlayerMatchState`, `OnlinePlayer` | Nằm trong RAM của server; kết quả trận được ghi sang `MatchRecord`. `OnlinePlayer` là dòng danh sách online server gửi xuống |
 | Cố định | `GameOpponent`, `BotPlayer` | 3 bot sinh từ độ khó trong `ClientController.BOTS` |
-| Thống kê | `LeaderboardEntryDto` (server), `LeaderboardEntry` (client) | Toàn thuộc tính dẫn xuất, giống các lớp `TK...` của giáo trình |
+| Thống kê | `LeaderboardEntry` | Toàn thuộc tính dẫn xuất, giống các lớp `TK...` của giáo trình |
 
-> **Lớp thống kê:** giáo trình (mục 3.2.2, bước 5) cho lớp thống kê **kế thừa** thực thể tương ứng (ví dụ `TKSinhvien —▷ SinhvienKhoa`). Trong code, `LeaderboardEntryDto` / `LeaderboardEntry` là lớp riêng và chỉ giữ `id` của người chơi, nên biểu đồ vẽ **aggregation** theo đúng code (mục A3). Nếu thầy hỏi: Kotlin `data class` không kế thừa được `data class` khác, nên code chọn cách giữ `id`.
+> **Lớp thống kê:** giáo trình (mục 3.2.2, bước 5) cho lớp thống kê **kế thừa** thực thể tương ứng (ví dụ `TKSinhvien —▷ SinhvienKhoa`). Trong code, `LeaderboardEntry` là lớp riêng và chỉ giữ `id` của người chơi, nên biểu đồ vẽ **aggregation** theo đúng code (mục A3). Nếu thầy hỏi: Kotlin `data class` không kế thừa được `data class` khác, nên code chọn cách giữ `id`.
 
 ### A1. Bước 1–4 (phần chữ ghi trong báo cáo, đúng với code)
 
 **Bước 1 – id.**
-- Các lớp có id riêng: `ServerPlayerEntity.id`, `ServerMatchRecord.id`, `MatchSession.matchId`, `PendingInvitation.id`, `PlayerMatchState.id`, `PlayerSession.id` (3 lớp sau sinh id bằng UUID khi tạo).
-- `LeaderboardEntryDto.id` chính là id của người chơi.
-- Phía client: `Player.id`, `GameRecord.id`, `GameOpponent.id`, `LeaderboardEntry.id` (đều nhận đúng id do server cấp). `OnlinePlayer`, `BotPlayer` kế thừa `GameOpponent` nên không bổ sung id riêng.
+- Các lớp có id riêng: `Player.id`, `MatchRecord.id`, `MatchSession.matchId`, `PendingInvitation.id`, `PlayerMatchState.id`, `PlayerSession.id` (3 lớp sau sinh id bằng UUID khi tạo); `GameOpponent.id`.
+- `LeaderboardEntry.id` chính là id của người chơi.
+- `OnlinePlayer`, `BotPlayer` kế thừa `GameOpponent` nên không bổ sung id riêng.
 
 **Bước 2 – Kiểu dữ liệu:** lấy đúng kiểu Kotlin trong code (`String`, `Int`, `Long`, `Double`, `Boolean`, `List`, `Set`, enum).
 
 **Bước 3 – Quan hệ được chuyển thành aggregation / composition**, theo cách các lớp tham chiếu nhau trong code:
-- Người chơi đang online → `PlayerSession` chứa 1 `ServerPlayerEntity`.
+- Người chơi đang online → `PlayerSession` chứa 1 `Player`.
 - Người chơi online mời người chơi online → `PendingInvitation` chứa 2 `PlayerSession` (người mời, người được mời), dạng "C chứa A và B".
-- Hai người chơi thi đấu → `MatchSession` chứa 2 `PlayerMatchState` (composition); mỗi `PlayerMatchState` chứa 1 `ServerPlayerEntity`. Người thắng là một trong 2 `PlayerMatchState` đó (`winner`), nên không có đường nối riêng.
-- Kết quả trận → `ServerMatchRecord` chứa id người chơi và id đối thủ. Với ván PvE, đối thủ là bot: `opponentId` lưu id của `BotPlayer` (`bot_easy` / `bot_medium` / `bot_hard`).
-- Bảng xếp hạng → mỗi `LeaderboardEntryDto` ứng với 1 `ServerPlayerEntity` (cùng `id`).
-- Phía client: `Player` chứa danh sách `GameRecord` (`gameHistory`). `GameRecord` lưu thông tin đối thủ lấy từ `GameOpponent`; `OnlinePlayer` và `BotPlayer` kế thừa `GameOpponent`. Mỗi `LeaderboardEntry` ứng với 1 `Player` (cùng `id`).
+- Hai người chơi thi đấu → `MatchSession` chứa 2 `PlayerMatchState` (composition); mỗi `PlayerMatchState` chứa 1 `Player`. Người thắng là một trong 2 `PlayerMatchState` đó (`winner`), nên không có đường nối riêng.
+- Kết quả trận → `MatchRecord` chứa id người chơi và id đối thủ. Với ván PvE, đối thủ là bot: `opponentId` lưu id của `BotPlayer` (`bot_easy` / `bot_medium` / `bot_hard`); ván luyện tập không có đối thủ.
+- Danh sách online → mỗi `OnlinePlayer` ứng với 1 `Player` (cùng `id`); `OnlinePlayer` và `BotPlayer` kế thừa `GameOpponent`.
+- Bảng xếp hạng → mỗi `LeaderboardEntry` ứng với 1 `Player` (cùng `id`).
 
 **Bước 4 – Thuộc tính đối tượng:**
 - Lớp chứa khai báo thuộc tính có kiểu là lớp được chứa, số ít/số nhiều theo bội số:
   - `MatchSession`: `playerA`, `playerB`, `winner : PlayerMatchState`
-  - `PlayerMatchState`: `player : ServerPlayerEntity`
-  - `PlayerSession`: `player : ServerPlayerEntity`
+  - `PlayerMatchState`: `player : Player`
+  - `PlayerSession`: `player : Player`
   - `PendingInvitation`: `inviter`, `target : PlayerSession`
-  - `Player`: `gameHistory : List<GameRecord>` (số nhiều)
-- Riêng `ServerMatchRecord`, `GameRecord` (bảng CSDL) giữ **id** đối thủ (`playerId`, `opponentId`) cùng **ảnh chụp** tên và điểm đối thủ tại lúc đấu (`opponentUsername`, `opponentTotalScore`). Lý do: đây là lịch sử, điểm phải là điểm lúc trận diễn ra chứ không phải điểm hiện tại, và trong CSDL chúng nối với `tblPlayer` bằng khóa ngoại. `LeaderboardEntryDto`, `LeaderboardEntry` gồm toàn số liệu tính ra nên cũng chỉ giữ `id`.
+- Riêng `MatchRecord` (bảng CSDL) giữ **id** người chơi và đối thủ (`playerId`, `opponentId`) cùng **ảnh chụp** tên và điểm đối thủ tại lúc đấu (`opponentUsername`, `opponentTotalScore`). Lý do: đây là lịch sử, điểm phải là điểm lúc trận diễn ra chứ không phải điểm hiện tại, và trong CSDL nó nối với `tblPlayer` bằng khóa ngoại. `LeaderboardEntry`, `OnlinePlayer` cũng chỉ giữ `id` của người chơi.
 - Trong code, `PlayerMatchState`, `PlayerSession`, `PendingInvitation`, `MatchSession` còn có `playerId`, `username`, `totalScore`, `inviterId`, `targetId`, `winnerId` dạng **thuộc tính lối tắt** (chỉ có `get()`, đọc lại từ đối tượng được chứa). Thuộc tính lối tắt không vẽ trên biểu đồ.
-- Ngược lại, `ServerPlayerEntity.totalScore`, `ServerMatchRecord.score`, `ServerMatchRecord.date` là **thuộc tính dẫn xuất có thật trong lớp** (tham số của constructor), nên vẫn vẽ ở lớp thực thể, giống `diemTBM` của giáo trình. Chúng chỉ bị bỏ ở bảng CSDL (Bước 5, mục B3). Trong Visual Paradigm có thể đánh dấu thuộc tính dẫn xuất bằng ô *Derived* (hiện thành `/totalScore`).
+- `Player.totalScore`, `MatchRecord.score`, `MatchRecord.date` là **thuộc tính dẫn xuất có thật trong lớp** (tham số của constructor), nên vẫn vẽ ở lớp thực thể, giống `diemTBM` của giáo trình. Chúng chỉ bị bỏ ở bảng CSDL (Bước 5, mục B3). Trong Visual Paradigm có thể đánh dấu thuộc tính dẫn xuất bằng ô *Derived* (hiện thành `/totalScore`).
 
-### A2. Các lớp thực thể phía server (`server/model`, mỗi lớp một file), đúng thuộc tính trong code
+### A2. Các lớp trong package chung `shared/model` (module `:shared`, mỗi lớp một file)
 
-**ServerPlayerEntity** — `server/model/ServerPlayerEntity.kt` (bảng `tblPlayer`)
+**Player** — `shared/model/Player.kt` (bảng `tblPlayer`)
 ```
 id : String
 username : String
@@ -527,7 +525,7 @@ pveScore : Double
 totalScore : Double
 ```
 
-**ServerMatchRecord** — `server/model/ServerMatchRecord.kt` (bảng `tblMatchHistory`)
+**MatchRecord** — `shared/model/MatchRecord.kt` (bảng `tblMatchHistory`)
 ```
 id : String
 matchId : String
@@ -546,6 +544,41 @@ secretWord : String
 createdAt : Long
 date : String
 ```
+
+**LeaderboardEntry** — `shared/model/LeaderboardEntry.kt`
+```
+id : String
+username : String
+totalScore : Double
+avgOpponentScore : Double
+avgGuessesWin : Double
+avgTimeWin : Double
+gamesPlayed : Int
+wins : Int
+isMe : Boolean
+```
+
+**GameOpponent** (lớp cha) — `shared/model/GameOpponent.kt`
+```
+id : String
+username : String
+totalScore : Double
+```
+
+**OnlinePlayer** (lớp con của GameOpponent) — `shared/model/OnlinePlayer.kt`
+```
+pvpScore : Double
+status : String
+```
+(`id`, `username`, `totalScore` kế thừa từ `GameOpponent`, trong code là `override val`, nên không ghi lại ở lớp con.)
+
+**BotPlayer** (lớp con của GameOpponent) — `shared/model/BotPlayer.kt`
+```
+skillLevel : SkillLevel
+```
+(`id`, `username`, `totalScore` kế thừa từ `GameOpponent`.)
+
+### A2b. Các lớp trong package `server/model` (chỉ server dùng, mỗi lớp một file)
 
 **PendingInvitation** — `server/model/PendingInvitation.kt`
 ```
@@ -573,7 +606,7 @@ leftPlayers : Set<String>
 **PlayerMatchState** — `server/model/PlayerMatchState.kt`
 ```
 id : String
-player : ServerPlayerEntity
+player : Player
 guesses : List<String>
 results : List<List<String>>
 solved : Boolean
@@ -588,93 +621,12 @@ timedOutCount : Int
 **PlayerSession** — `server/model/PlayerSession.kt`
 ```
 id : String
-player : ServerPlayerEntity
+player : Player
 status : String
 connection : ClientConnection
 ```
 
-**LeaderboardEntryDto** — `server/model/LeaderboardEntryDto.kt`
-```
-id : String
-username : String
-totalScore : Double
-avgOpponentScore : Double
-avgGuessesWin : Double
-avgTimeWin : Double
-gamesPlayed : Int
-wins : Int
-isMe : Boolean
-```
-
-**Không vẽ lớp enum.** Giống Hình 4.1 của giáo trình, biểu đồ thực thể chỉ có các lớp thực thể. Các kiểu enum chỉ hiện trong kiểu dữ liệu của thuộc tính, ví dụ `status : MatchStatus` (MatchSession) và `skillLevel : SkillLevel` (BotPlayer). Giá trị của các enum xem ở mục "Giải thích các lớp".
-
-
-### A2b. Các lớp thực thể phía client (`app/.../data/model`, đúng thuộc tính trong code)
-
-**Player** — `data/model/Player.kt`
-```
-id : String
-username : String
-passwordHash : String
-totalScore : Double
-cachedPvpScore : Double
-cachedPveScore : Double
-isScoreSynced : Boolean
-gameHistory : List<GameRecord>
-```
-
-**GameRecord** — `data/model/GameRecord.kt`
-```
-id : String
-playerId : String
-opponentId : String
-opponentUsername : String
-opponentTotalScore : Double
-result : String
-score : Double
-myGuesses : Int
-opponentGuesses : Int
-myTime : Double
-opponentTime : Double
-date : String
-mode : String
-opponentSkillLevel : String
-syncStatus : String
-```
-
-**GameOpponent** (lớp cha) — `data/model/GameOpponent.kt`
-```
-id : String
-username : String
-totalScore : Double
-```
-
-**OnlinePlayer** (lớp con của GameOpponent) — `data/model/OnlinePlayer.kt`
-```
-pvpScore : Double
-status : String
-```
-(`id`, `username`, `totalScore` kế thừa từ `GameOpponent`, trong code là `override val`, nên không ghi lại ở lớp con.)
-
-**LeaderboardEntry** — `data/model/LeaderboardEntry.kt`
-```
-id : String
-username : String
-totalScore : Double
-avgOpponentScore : Double
-avgGuessesWin : Double
-avgTimeWin : Double
-gamesPlayed : Int
-wins : Int
-isMe : Boolean
-```
-
-**BotPlayer** (lớp con của GameOpponent) — `app/.../data/model/BotPlayer.kt`
-```
-skillLevel : SkillLevel
-```
-(`id`, `username`, `totalScore` kế thừa từ `GameOpponent`, trong code là `override val`, nên không ghi lại ở lớp con.)
-
+**Không vẽ lớp enum.** Giống Hình 4.1 của giáo trình, biểu đồ thực thể chỉ có các lớp thực thể. Các kiểu enum chỉ hiện trong kiểu dữ liệu của thuộc tính: `status : MatchStatus` (MatchSession) và `skillLevel : SkillLevel` (BotPlayer).
 
 ### A3. Quan hệ (theo Hình 4.1: chỉ aggregation / composition / generalization; đều có trong code)
 
@@ -682,37 +634,33 @@ Hình thoi đặt ở **lớp giữ thuộc tính tham chiếu**. Hình 4.1 khô
 
 | Quan hệ | Loại | Hình thoi ở | Bội số (tham khảo) | Thuộc tính trong code tạo ra quan hệ | Vì sao bội số như vậy |
 |---|---|---|---|---|---|
-| MatchSession ◆— PlayerMatchState | Composition | MatchSession | 1 — 2 | `playerA : PlayerMatchState`, `playerB : PlayerMatchState` (`winner : PlayerMatchState` trỏ tới một trong hai, nên **không** vẽ thêm đường) | Phía PlayerMatchState là **2**: mỗi trận luôn có đúng 2 người, `createMatch()` tạo cùng lúc `playerA` và `playerB`, không thể ít hay nhiều hơn. Phía MatchSession là **1**: mỗi PlayerMatchState được tạo riêng cho một trận, không dùng lại cho trận khác (tái đấu cũng tạo trận và trạng thái mới). |
-| PlayerMatchState ◇— ServerPlayerEntity | Aggregation | PlayerMatchState | 0..* — 1 | `player : ServerPlayerEntity` | Phía ServerPlayerEntity là **1**: trạng thái trong trận luôn là của đúng một người chơi (`player`). Phía PlayerMatchState là **0..***: người chơi chưa đấu trận nào thì không có trạng thái nào; mỗi trận đã đấu tạo thêm một PlayerMatchState mới cho người đó. |
-| PendingInvitation ◇— PlayerSession | Aggregation | PendingInvitation | 0..* — 2 | `inviter : PlayerSession`, `target : PlayerSession` | Phía PlayerSession là **2**: mỗi lời mời luôn gồm đúng 2 người online, người mời (`inviter`) và người được mời (`target`). Phía PendingInvitation là **0..***: một người online có thể không dính lời mời nào, hoặc cùng lúc mời nhiều người và được nhiều người mời (mỗi cặp "người mời → người được mời" là một lời mời riêng). |
-| PlayerSession ◇— ServerPlayerEntity | Aggregation | PlayerSession | 0..1 — 1 | `player : ServerPlayerEntity` | Phía ServerPlayerEntity là **1**: mỗi phiên online là của đúng một người chơi. Phía PlayerSession là **0..1**: người chơi offline thì không có phiên; đăng nhập ở máy thứ hai thì server đóng phiên cũ (`registerSession`), nên không bao giờ có 2 phiên cùng lúc. |
-| ServerMatchRecord ◇— ServerPlayerEntity | Aggregation | ServerMatchRecord | 0..* — 1 | `playerId` (và `opponentId` khi là ván PvP) | Phía ServerPlayerEntity là **1**: mỗi bản ghi lịch sử là của đúng một người (`playerId`); trận PvP ghi 2 bản ghi riêng, mỗi người một bản. Phía ServerMatchRecord là **0..***: người chơi mới chưa có bản ghi nào, mỗi ván đã đấu thêm một bản ghi. |
-| ServerMatchRecord ◇— BotPlayer | Aggregation | ServerMatchRecord | 0..* — 0..1 | `opponentId` = `BotPlayer.id` khi là ván PvE (client gửi trong `PVE_MATCH_RESULT`, server ghi ở `ServerController.handlePveMatchResult`) | Phía BotPlayer là **0..1**: bản ghi PvE có đối thủ là đúng một bot, bản ghi PvP có đối thủ là người nên không có bot. Phía ServerMatchRecord là **0..***: mỗi bot (Dễ / Trung bình / Khó) xuất hiện trong mọi ván PvE người chơi đấu với nó, có thể chưa có ván nào. |
-| LeaderboardEntryDto ◇— ServerPlayerEntity | Aggregation | LeaderboardEntryDto | 1 — 1 | `id` = `player.id` (gán trong `ServerController.getLeaderboard`) | Cả hai phía là **1**: `getLeaderboard()` duyệt danh sách người chơi và tạo đúng một dòng cho mỗi người, kể cả người chưa đấu ván nào; mỗi dòng ứng với đúng một người (cùng `id`). |
-| Player ◇— GameRecord | Aggregation | Player | 1 — 0..* | `Player.gameHistory : List<GameRecord>` (bản ghi trỏ ngược lại bằng `GameRecord.playerId`; cả hai là **một** đường) | Phía Player là **1**: mỗi ván lưu trên máy là của đúng một người (`playerId`). Phía GameRecord là **0..***: người chơi chưa chơi ván nào thì `gameHistory` rỗng, mỗi ván chơi xong (luyện tập, PvE, PvP) thêm một bản ghi. |
-| GameRecord ◇— GameOpponent | Aggregation | GameRecord | 0..* — 0..1 | `opponentId`, `opponentUsername`, `opponentTotalScore` lấy từ `opponent : GameOpponent` (`GameViewModel.saveResultAndFinalize`) | Phía GameOpponent là **0..1**: ván PvE có đối thủ là bot, ván PvP có đối thủ là người (`OnlinePlayer`), còn ván **luyện tập** không có đối thủ (`opponentId = ""`, tên ghi "Luyện tập"). Phía GameRecord là **0..***: cùng một đối thủ (một bot hay một người) có thể có trong nhiều ván, hoặc chưa ván nào. |
-| OnlinePlayer —▷ GameOpponent | Generalization / kế thừa (nét liền, tam giác rỗng ở GameOpponent), giống `NVQuanli —▷ Nhanvien` ở Hình 4.1 | GameOpponent | – | `data class OnlinePlayer(...) : GameOpponent` | Kế thừa không có bội số: OnlinePlayer **là một** GameOpponent (`data class OnlinePlayer(...) : GameOpponent`), không phải hai đối tượng nối với nhau. |
+| MatchSession ◆— PlayerMatchState | Composition | MatchSession | 1 — 2 | `playerA : PlayerMatchState`, `playerB : PlayerMatchState` (`winner : PlayerMatchState` trỏ tới một trong hai, nên **không** vẽ thêm đường) | Phía PlayerMatchState là **2**: mỗi trận luôn có đúng 2 người, `createMatch()` tạo cùng lúc `playerA` và `playerB`. Phía MatchSession là **1**: mỗi PlayerMatchState được tạo riêng cho một trận, không dùng lại cho trận khác (tái đấu cũng tạo trận và trạng thái mới). |
+| PlayerMatchState ◇— Player | Aggregation | PlayerMatchState | 0..* — 1 | `player : Player` | Phía Player là **1**: trạng thái trong trận luôn là của đúng một người chơi. Phía PlayerMatchState là **0..***: người chơi chưa đấu trận nào thì không có trạng thái nào; mỗi trận đã đấu tạo thêm một PlayerMatchState mới cho người đó. |
+| PendingInvitation ◇— PlayerSession | Aggregation | PendingInvitation | 0..* — 2 | `inviter : PlayerSession`, `target : PlayerSession` | Phía PlayerSession là **2**: mỗi lời mời luôn gồm đúng 2 người online, người mời và người được mời. Phía PendingInvitation là **0..***: một người online có thể không dính lời mời nào, hoặc cùng lúc mời nhiều người và được nhiều người mời. |
+| PlayerSession ◇— Player | Aggregation | PlayerSession | 0..1 — 1 | `player : Player` | Phía Player là **1**: mỗi phiên online là của đúng một người chơi. Phía PlayerSession là **0..1**: người chơi offline thì không có phiên; đăng nhập ở máy thứ hai thì server đóng phiên cũ (`registerSession`), nên không bao giờ có 2 phiên cùng lúc. |
+| MatchRecord ◇— Player | Aggregation | MatchRecord | 0..* — 1 | `playerId` (và `opponentId` khi là ván PvP) | Phía Player là **1**: mỗi bản ghi lịch sử là của đúng một người (`playerId`); trận PvP ghi 2 bản ghi riêng, mỗi người một bản. Phía MatchRecord là **0..***: người chơi mới chưa có bản ghi nào, mỗi ván đã chơi (PvP, PvE, luyện tập) thêm một bản ghi. |
+| MatchRecord ◇— BotPlayer | Aggregation | MatchRecord | 0..* — 0..1 | `opponentId` = `BotPlayer.id` khi là ván PvE (client gửi trong `PVE_MATCH_RESULT`, server ghi ở `ServerController.handlePveMatchResult`) | Phía BotPlayer là **0..1**: bản ghi PvE có đối thủ là đúng một bot; bản ghi PvP có đối thủ là người, bản ghi luyện tập không có đối thủ. Phía MatchRecord là **0..***: mỗi bot xuất hiện trong mọi ván PvE người chơi đấu với nó, có thể chưa có ván nào. |
+| OnlinePlayer ◇— Player | Aggregation | OnlinePlayer | 0..1 — 1 | `id` = id người chơi (server tạo trong `getAllOnlinePlayers` / `handleAllPlayersRequest`) | Phía Player là **1**: mỗi dòng danh sách online là của đúng một người. Phía OnlinePlayer là **0..1**: mỗi danh sách gửi xuống có tối đa một dòng cho mỗi người. |
+| LeaderboardEntry ◇— Player | Aggregation | LeaderboardEntry | 1 — 1 | `id` = `player.id` (gán trong `ServerController.getLeaderboard`) | Cả hai phía là **1**: `getLeaderboard()` duyệt danh sách người chơi và tạo đúng một dòng cho mỗi người, kể cả người chưa đấu ván nào. |
+| OnlinePlayer —▷ GameOpponent | Generalization / kế thừa (nét liền, tam giác rỗng ở GameOpponent), giống `NVQuanli —▷ Nhanvien` ở Hình 4.1 | GameOpponent | – | `data class OnlinePlayer(...) : GameOpponent` | Kế thừa không có bội số: OnlinePlayer **là một** GameOpponent. |
 | BotPlayer —▷ GameOpponent | Generalization / kế thừa | GameOpponent | – | `data class BotPlayer(...) : GameOpponent` | Kế thừa không có bội số: BotPlayer **là một** GameOpponent. |
-| LeaderboardEntry ◇— Player | Aggregation | LeaderboardEntry | 0..1 — 0..1 | `id` = id người chơi (`LeaderboardViewModel` so `entry.id == player.id` để tính `isMe`) | Phía Player là **0..1**: trên điện thoại, `Player` chỉ là các tài khoản đã đăng nhập trên máy đó; phần lớn dòng bảng xếp hạng là người chơi khác nên không có Player tương ứng (chỉ dòng `isMe` khớp). Phía LeaderboardEntry là **0..1**: mỗi bảng xếp hạng có một dòng cho mỗi người, nhưng khi chưa tải bảng thì chưa có dòng nào. |
 
+> Trong code, `GameOpponent` được khai báo bằng `interface` của Kotlin. Ở biểu đồ thực thể, nó được vẽ thành **lớp cha** với quan hệ **generalization**, giống cách giáo trình vẽ `Nhanvien` là lớp cha của `NVQuanli`, `Giangvien`…: "OnlinePlayer là một GameOpponent", "BotPlayer là một GameOpponent". Hai lớp con kế thừa 3 thuộc tính `id`, `username`, `totalScore` của lớp cha, nên trên biểu đồ chỉ ghi thuộc tính riêng của mỗi lớp con.
 
-> Trong code, `GameOpponent` được khai báo bằng `interface` của Kotlin. Ở biểu đồ thực thể, nó được vẽ thành **lớp cha** với quan hệ **generalization**, giống cách giáo trình vẽ `Nhanvien` là lớp cha của `NVQuanli`, `Giangvien`…: "OnlinePlayer là một GameOpponent", "BotPlayer là một GameOpponent". Hai lớp con kế thừa 3 thuộc tính `id`, `username`, `totalScore` của lớp cha, nên trên biểu đồ chỉ ghi thuộc tính riêng của mỗi lớp con. Nếu thầy hỏi, đây là cách cài đặt lớp cha bằng interface trong Kotlin.
-
-Cả 13 lớp đều được nối. Hai package nối với nhau qua `BotPlayer`: bot ở client, còn id bot được ghi vào `ServerMatchRecord.opponentId` ở server. Mọi đường nối đều đến từ một thuộc tính hoặc lệnh gán có thật trong code.
+Cả 10 lớp đều được nối (10 đường nối). Hai package nối với nhau qua `Player` (`PlayerSession`, `PlayerMatchState` chứa `Player`). Mọi đường nối đều đến từ một thuộc tính hoặc lệnh gán có thật trong code.
 
 ### A4. Quy tắc: lớp thực thể chung bao trùm lớp thực thể của từng chức năng
 
 Theo giáo trình (mục 4.3.1, bước 4), mọi lớp thực thể trong biểu đồ lớp chi tiết của UC-03, UC-04, UC-06 đều phải có trong biểu đồ thực thể chung ở trên, và giữ nguyên quan hệ giữa chúng. Biểu đồ chung đã có đủ.
 
-Ba lớp dữ liệu phụ trợ đã được **chuyển ra khỏi package `data/model` ngay trong code**, nên không còn là lớp thực thể:
+Hai lớp dữ liệu phụ trợ **không phải lớp thực thể** (không nằm trong package `model`):
 
-| Lớp | Vị trí mới trong code | Thuộc về |
+| Lớp | Vị trí trong code | Thuộc về |
 |---|---|---|
 | `GuessResult` | `data/dictionary/GuessResult.kt` | Kết quả chấm một từ, đi cùng `WordleDictionary` |
-| `PlayerEntity` | `data/local/PlayerEntity.kt` | Dạng lưu Room của `Player`, đi cùng `AppDatabase`, `PlayerDao` |
-| `GameResultData` | `ui/game/GameViewModel.kt` (vốn đã ở đây) | Dữ liệu hiển thị của màn kết quả |
+| `GameResultData` | `ui/game/GameViewModel.kt` | Dữ liệu hiển thị của màn kết quả |
 
-Ba lớp này chỉ xuất hiện ở biểu đồ lớp chi tiết, trong nhóm "Lớp phụ trợ", không thuộc nhóm Entity.
+Hai lớp này chỉ xuất hiện ở biểu đồ lớp chi tiết, trong nhóm "Lớp phụ trợ", không thuộc nhóm Entity.
 
 ---
 
@@ -776,7 +724,7 @@ Ràng buộc từng cột:
 | opponent_guesses | int | NOT NULL | | 0 |
 | my_time | double | NOT NULL | | 0.0 |
 | opponent_time | double | NOT NULL | | 0.0 |
-| mode | varchar(16) | NOT NULL | giá trị: pvp / pve | |
+| mode | varchar(16) | NOT NULL | giá trị: pvp / pve / practice | |
 | secret_word | varchar(16) | NOT NULL | | "" (chuỗi rỗng) |
 | created_at | bigint | NOT NULL | | |
 
@@ -786,153 +734,74 @@ Ràng buộc `uq_match_history_match_player` là UNIQUE trên cặp (match_id, p
 - `tblPlayer` 1 — n `tblMatchHistory`: khóa ngoại thật `tblMatchHistory.player_id → tblPlayer.id`.
 
 > Ba thuộc tính dẫn xuất **không có cột** trong bảng, nhưng vẫn có trong lớp thực thể (giống giáo trình giữ `diemTBM` ở lớp `Dangkihoc` nhưng bỏ ở bảng `tblDangkihoc`). Code tính lại khi đọc:
-> - `ServerPlayerEntity.totalScore` = `pvp_score + pve_score` (`ExposedPlayerRepository.mapRow`)
-> - `ServerMatchRecord.score` = `scoreForResult(result)`: win 1.0, draw 0.5, loss 0.0 (`MatchHistoryRepository.kt`)
-> - `ServerMatchRecord.date` = `created_at` định dạng "yyyy-MM-dd HH:mm"
+> - `Player.totalScore` = `pvp_score + pve_score` (`PlayerDAO.mapRow`)
+> - `MatchRecord.score` = `scoreForResult(result)`: win 1.0, draw 0.5, loss 0.0 (ván luyện tập luôn 0) (`MatchHistoryDAO.kt`)
+> - `MatchRecord.date` = `created_at` định dạng "yyyy-MM-dd HH:mm"
 >
 > **Tên bảng:** bản cũ đặt tên `players`, `match_history`; `DatabaseFactory.init()` đổi sang `tblPlayer`, `tblMatchHistory` khi khởi động (`renameLegacyTables()`), giữ nguyên dữ liệu. Tên ràng buộc cũ (`players_username_unique`, `fk_match_history_player_id__id`, `uq_match_history_match_player`) được giữ để không tạo trùng ràng buộc.
 >
 > CSDL cũ còn 3 cột này sẽ được `DatabaseFactory.init()` xóa khi khởi động (`dropDerivedColumns()`), sau khi đã chuyển `total_score` cũ sang `pvp_score`.
 
-### B2. CSDL cục bộ trên điện thoại – bản sao, không phải CSDL chính (Room, `data/local/AppDatabase.kt`, tên `wordle_battle_db`, version 5)
+### B2. Client không có CSDL riêng
 
-> Room chỉ lưu **người đang đăng nhập trên máy đó** và các ván chơi trên máy đó, để hiện ngay và dùng khi mất mạng. Dữ liệu chính thức (điểm, lịch sử, bảng xếp hạng của mọi người) nằm ở server (B1). Trong báo cáo có thể chỉ ghi ngắn phần này, không bắt buộc vẽ thành biểu đồ CSDL riêng.
-
-> Room đặt **NOT NULL** cho thuộc tính có kiểu Kotlin không nullable, và cho phép NULL với kiểu có dấu `?`. Kiểu Kotlin được ánh xạ sang SQLite như sau: String → TEXT, Double → REAL, Int / Boolean → INTEGER.
->
-> Với CSDL tạo mới, Room không khai báo DEFAULT; giá trị mặc định do Kotlin gán khi tạo đối tượng. Riêng các cột được thêm bằng migration (`MIGRATION_1_2`, `MIGRATION_2_3`) có DEFAULT trên những máy nâng cấp từ bản cũ; các giá trị này được ghi trong cột "Mặc định" bên dưới.
->
-> `MIGRATION_4_5` đổi tên bảng cũ `players`, `game_records` thành `tblPlayer`, `tblGameRecord` theo cách đặt tên của giáo trình, giữ nguyên dữ liệu.
-
-**Bảng `tblPlayer`**
-```
-id : TEXT
-username : TEXT
-passwordHash : TEXT
-totalScore : REAL
-pvpScore : REAL
-pveScore : REAL
-isScoreSynced : INTEGER (0/1)
-```
-
-Ràng buộc từng cột:
-
-| Cột | Kiểu | Null | Khóa | Mặc định |
-|---|---|---|---|---|
-| id | TEXT | NOT NULL | PK | |
-| username | TEXT | NOT NULL | | |
-| passwordHash | TEXT | NOT NULL | | |
-| totalScore | REAL | NOT NULL | | |
-| pvpScore | REAL | NOT NULL | | 0.0 (qua migration) |
-| pveScore | REAL | NOT NULL | | 0.0 (qua migration) |
-| isScoreSynced | INTEGER (0/1) | NOT NULL | | 0 (qua migration) |
-
-**Bảng `tblGameRecord`**
-```
-id : TEXT
-playerId : TEXT
-opponentId : TEXT
-opponentUsername : TEXT
-opponentTotalScore : REAL
-result : TEXT
-score : REAL
-myGuesses : INTEGER
-opponentGuesses : INTEGER
-myTime : REAL
-opponentTime : REAL
-date : TEXT
-mode : TEXT
-opponentSkillLevel : TEXT
-syncStatus : TEXT
-```
-
-Ràng buộc từng cột:
-
-| Cột | Kiểu | Null | Khóa | Mặc định |
-|---|---|---|---|---|
-| id | TEXT | NOT NULL | PK | |
-| playerId | TEXT | NOT NULL | FK → tblPlayer.id (trên biểu đồ; Room không khai báo) | |
-| opponentId | TEXT | NOT NULL | | |
-| opponentUsername | TEXT | NOT NULL | | |
-| opponentTotalScore | REAL | NOT NULL | | |
-| result | TEXT | NOT NULL | | |
-| score | REAL | NOT NULL | | |
-| myGuesses | INTEGER | NOT NULL | | |
-| opponentGuesses | INTEGER | NOT NULL | | |
-| myTime | REAL | NOT NULL | | |
-| opponentTime | REAL | NOT NULL | | |
-| date | TEXT | NOT NULL | | |
-| mode | TEXT | NOT NULL | | |
-| opponentSkillLevel | TEXT | **NULL** | | |
-| syncStatus | TEXT | NOT NULL | | 'SYNCED' (qua migration) |
-
-**Quan hệ:** `tblPlayer` 1 — n `tblGameRecord`: `tblGameRecord.playerId` là khóa ngoại tới `tblPlayer.id`. Trong cài đặt Room, ràng buộc này không được khai báo vì khi đăng nhập, id người chơi trên máy có thể được đổi sang id do server cấp (`ClientController.signIn`): các bản ghi được chuyển sang id mới (`updatePlayerIdForRecords`) trước khi dòng người chơi cũ bị xóa, nên nếu có FK thì bước chuyển này sẽ bị chặn. Đây là CSDL bản sao; ràng buộc khóa ngoại được đặt ở CSDL chính trên server.
-
-> **Cách vẽ trên Visual Paradigm:** nối `tblPlayer` → `tblGameRecord` bằng Non-identifying Relationship (nét đứt). Trong Relationship Specification → tab Foreign Key Column Mapping, ở dòng `id` chọn cột **playerId** có sẵn (không để `<Unspecified>`, nếu không VP sẽ tạo thêm cột mới). `playerId` phải cùng kiểu với `tblPlayer.id` (TEXT) thì mới hiện trong danh sách.
+Theo đề bài ("Server lưu toàn bộ thông tin và dữ liệu") và yêu cầu của thầy, app Android **không có CSDL**. Người chơi đang đăng nhập, lịch sử đấu và bảng xếp hạng chỉ được giữ trong bộ nhớ của `ClientController` trong lúc app chạy, và luôn lấy từ server (`LOGIN_RESPONSE`, `HISTORY_RESPONSE`, `LEADERBOARD_RESPONSE`). Trên máy chỉ lưu một cài đặt: địa chỉ server người dùng nhập ở màn đăng nhập (`SessionManager`, SharedPreferences), không phải dữ liệu của hệ thống.
 
 ### B3. Phần chữ trong báo cáo: 5 bước của giáo trình dẫn đến các bảng trên
 
-Đầu vào là **biểu đồ lớp thực thể pha thiết kế ở mục A** (13 lớp, thuộc tính ở A2 / A2b, quan hệ và bội số ở A3). Mỗi bước dưới đây đều lấy từ biểu đồ đó.
+Đầu vào là **biểu đồ lớp thực thể pha thiết kế ở mục A** (10 lớp, thuộc tính ở A2 / A2b, quan hệ và bội số ở A3). Mỗi bước dưới đây đều lấy từ biểu đồ đó.
 
-**Bước 1 – Với mỗi lớp thực thể trong biểu đồ (mục A, 13 lớp), đề xuất một bảng.**
+**Bước 1 – Với mỗi lớp thực thể trong biểu đồ (mục A, 10 lớp), đề xuất một bảng.**
 
 | Lớp thực thể (mục A) | Bảng đề xuất | Có trong code? |
 |---|---|---|
-| `ServerPlayerEntity` | `tblPlayer` (server) | Có |
-| `ServerMatchRecord` | `tblMatchHistory` (server) | Có |
-| `Player` | `tblPlayer` (client, Room) | Có |
-| `GameRecord` | `tblGameRecord` (client, Room) | Có |
+| `Player` | `tblPlayer` | Có |
+| `MatchRecord` | `tblMatchHistory` | Có |
 | `PendingInvitation` | – | Không: lời mời chỉ sống 15 giây trong RAM server |
 | `MatchSession` | – | Không: trận đang đấu chỉ ở RAM; khi kết thúc được ghi thành các dòng `tblMatchHistory` |
 | `PlayerMatchState` | – | Không: là phần của `MatchSession` (composition), kết quả ghi vào `tblMatchHistory` |
 | `PlayerSession` | – | Không: phiên online, mất khi ngắt kết nối |
 | `GameOpponent`, `BotPlayer` | – | Không: 3 bot cố định, sinh trong `ClientController.BOTS` |
-| `OnlinePlayer` | – | Không: danh sách online, server gửi mỗi lần hỏi |
-| `LeaderboardEntryDto`, `LeaderboardEntry` | – | Không: lớp thống kê, toàn thuộc tính dẫn xuất, tính bằng truy vấn trên `tblPlayer` và `tblMatchHistory` |
+| `OnlinePlayer` | – | Không: danh sách online, server tạo mỗi lần gửi |
+| `LeaderboardEntry` | – | Không: lớp thống kê, toàn thuộc tính dẫn xuất, tính từ `tblPlayer` và `tblMatchHistory` |
 
-Biểu đồ thực thể của hệ thống gồm cả lớp **lưu bền** lẫn lớp **chỉ tồn tại lúc chạy** (cần cho biểu đồ lớp chi tiết của UC-03, UC-04, UC-06). Chỉ 4 lớp lưu bền được đề xuất bảng; các lớp còn lại dừng ở bước này.
+Biểu đồ thực thể của hệ thống gồm cả lớp **lưu bền** lẫn lớp **chỉ tồn tại lúc chạy** (cần cho biểu đồ lớp chi tiết của UC-03, UC-04, UC-06). Chỉ 2 lớp lưu bền được đề xuất bảng; các lớp còn lại dừng ở bước này.
 
-Tên bảng đặt theo giáo trình: `tbl` + tên lớp (`tblPlayer`, `tblMatchHistory`; phía máy là `tblPlayer`, `tblGameRecord`). Code đã đổi tên bảng đúng như vậy.
+Tên bảng đặt theo giáo trình: `tbl` + tên lớp: `tblPlayer`; `MatchRecord` là lịch sử đấu nên đặt `tblMatchHistory`. Code đã đặt tên bảng đúng như vậy.
 
 **Bước 2 – Với mỗi lớp được đề xuất bảng, bỏ thuộc tính kiểu đối tượng, chuyển thuộc tính kiểu cơ bản thành cột** (thuộc tính lấy đúng từ mục A2, A2b):
 
 | Lớp | Thuộc tính đối tượng bị bỏ | Thuộc tính cơ bản → cột |
 |---|---|---|
-| `ServerPlayerEntity` | (không có) | 6 thuộc tính → 6 cột `tblPlayer` (sau Bước 5 còn 5 cột, xem B1) |
-| `ServerMatchRecord` | (không có) | 16 thuộc tính → 16 cột `tblMatchHistory` (sau Bước 5 còn 14 cột, xem B1) |
-| `Player` | `gameHistory : List<GameRecord>` | 7 thuộc tính còn lại → 7 cột `tblPlayer` (B2); `cachedPvpScore`, `cachedPveScore` lưu thành `pvpScore`, `pveScore` |
-| `GameRecord` | (không có) | 15 thuộc tính → 15 cột `tblGameRecord` (B2) |
+| `Player` | (không có) | 6 thuộc tính → 6 cột `tblPlayer` (sau Bước 5 còn 5 cột, xem B1) |
+| `MatchRecord` | (không có) | 16 thuộc tính → 16 cột `tblMatchHistory` (sau Bước 5 còn 14 cột, xem B1) |
 
 Đổi kiểu Kotlin sang kiểu của hệ quản trị:
 
-| Kiểu Kotlin | Server (H2) | Client (SQLite / Room) |
-|---|---|---|
-| String | varchar(n) | TEXT |
-| Double | double | REAL |
-| Int | int | INTEGER |
-| Long | bigint | – |
-| Boolean | – | INTEGER (0/1) |
+| Kiểu Kotlin | H2 |
+|---|---|
+| String | varchar(n) |
+| Double | double |
+| Int | int |
+| Long | bigint |
 
-Tên cột server viết kiểu `snake_case` (`pvpScore` → `pvp_score`); Room giữ nguyên tên thuộc tính.
+Tên cột viết kiểu `snake_case` (`pvpScore` → `pvp_score`).
 
 **Bước 3 – Xét quan hệ số lượng giữa các lớp (lấy từ bảng quan hệ A3) → quan hệ giữa các bảng.**
 
 | Quan hệ trong biểu đồ (A3) | Bội số | Giữa hai bảng | Xử lý |
 |---|---|---|---|
-| `ServerMatchRecord ◇— ServerPlayerEntity` (`playerId`) | n — 1 | `tblMatchHistory` – `tblPlayer` | 1 — n, giữ nguyên |
-| `ServerMatchRecord ◇— ServerPlayerEntity` (`opponentId`, ván PvP) | n — 1 | `tblMatchHistory` – `tblPlayer` | Hai người chơi đấu với nhau là quan hệ **n — n** giữa `tblPlayer` với chính nó; `tblMatchHistory` là **bảng trung gian** tách thành hai quan hệ 1 — n (`player_id`, `opponent_id`) |
-| `ServerMatchRecord ◇— BotPlayer` (`opponentId`, ván PvE) | n — 1 | `BotPlayer` không có bảng | Không tạo quan hệ bảng |
-| `Player ◇— GameRecord` (`gameHistory`) | 1 — n | `tblPlayer` – `tblGameRecord` | 1 — n, giữ nguyên |
+| `MatchRecord ◇— Player` (`playerId`) | n — 1 | `tblMatchHistory` – `tblPlayer` | 1 — n, giữ nguyên |
+| `MatchRecord ◇— Player` (`opponentId`, ván PvP) | n — 1 | `tblMatchHistory` – `tblPlayer` | Hai người chơi đấu với nhau là quan hệ **n — n** giữa `tblPlayer` với chính nó; `tblMatchHistory` là **bảng trung gian** tách thành hai quan hệ 1 — n (`player_id`, `opponent_id`) |
+| `MatchRecord ◇— BotPlayer` (`opponentId`, ván PvE) | n — 1 | `BotPlayer` không có bảng | Không tạo quan hệ bảng |
 | Các quan hệ còn lại ở A3 | – | Ít nhất một đầu không có bảng | Không tạo quan hệ bảng |
 
 Không có quan hệ 1 — 1 giữa các bảng, nên không cần gộp bảng.
 
 **Bước 4 – Bổ sung khóa.**
-- Khóa chính: `tblPlayer.id`, `tblMatchHistory.id`, `tblPlayer.id` (Room), `tblGameRecord.id` (Room).
+- Khóa chính: `tblPlayer.id`, `tblMatchHistory.id`.
 - Khóa ngoại: `tblMatchHistory.player_id` → `tblPlayer.id` (theo cách đặt tên `idA` / `aId` của giáo trình).
-- `tblMatchHistory.opponent_id` **không** đặt khóa ngoại: với ván PvE nó chứa id bot (`bot_easy`…), mà bot không có trong bảng `tblPlayer`.
+- `tblMatchHistory.opponent_id` **không** đặt khóa ngoại: với ván PvE nó chứa id bot (`bot_easy`…), với ván luyện tập để trống, mà các giá trị này không có trong bảng `tblPlayer`.
 - Ràng buộc thêm: `tblPlayer.username` UNIQUE; (`match_id`, `player_id`) UNIQUE để mỗi người chỉ có 1 bản ghi cho mỗi trận.
-- Phía client: `tblGameRecord.playerId` là khóa ngoại tới `tblPlayer.id`. Room không khai báo ràng buộc này vì id người chơi trên máy có thể được đổi sang id server khi đăng nhập (xem B2).
 
 **Bước 5 – Xét các thuộc tính gây dư thừa.**
 
@@ -942,18 +811,17 @@ Không có quan hệ 1 — 1 giữa các bảng, nên không cần gộp bảng.
 
 *Thuộc tính dẫn xuất:*
 - `tblPlayer.total_score` = `pvp_score` + `pve_score` → **bỏ cột**.
-- `tblMatchHistory.score` tính từ `result`: thắng 1.0, hòa 0.5, thua 0.0 → **bỏ cột**.
+- `tblMatchHistory.score` tính từ `result` và `mode`: thắng 1.0, hòa 0.5, thua 0.0, ván luyện tập luôn 0 → **bỏ cột**.
 - `tblMatchHistory.date` là `created_at` định dạng thành chuỗi "yyyy-MM-dd HH:mm" → **bỏ cột**.
-- Lớp thống kê `LeaderboardEntryDto`, `LeaderboardEntry` gồm toàn thuộc tính dẫn xuất → không có bảng (giống giáo trình "loại bỏ hết các bảng thống kê").
-- Phía client (bản sao Room) vẫn giữ `tblPlayer.totalScore` và `tblGameRecord.score` để hiện điểm ngay khi mất mạng; đây là dữ liệu tạm, không phải CSDL chính.
+- Lớp thống kê `LeaderboardEntry` gồm toàn thuộc tính dẫn xuất → không có bảng (giống giáo trình "loại bỏ hết các bảng thống kê").
 
-Sau bước 5 không có bảng nào chỉ còn lại một khóa ngoại, nên không bỏ bảng nào. Kết quả: server có 2 bảng `tblPlayer` (5 cột), `tblMatchHistory` (14 cột) như ở B1; client có 2 bảng `tblPlayer`, `tblGameRecord`.
+Sau bước 5 không có bảng nào chỉ còn lại một khóa ngoại, nên không bỏ bảng nào. Kết quả: 2 bảng `tblPlayer` (5 cột), `tblMatchHistory` (14 cột) như ở B1. Client không có bảng nào (B2).
 
 ### B4. Rà soát thiết kế CSDL theo checklist giáo trình (Bảng 6.4, mục 14–18)
 
 | Mục | Câu hỏi | Kết quả | Ghi chú |
 |---|---|---|---|
-| 14 | Mỗi thực thể chuyển thành một bảng? | Y (có giải thích) | 4 lớp lưu bền có bảng. Lớp thống kê bị bỏ ở Bước 5 như giáo trình. `PendingInvitation`, `MatchSession`, `PlayerMatchState`, `PlayerSession` chỉ tồn tại trong RAM khi đang chơi; kết quả trận được ghi vào `tblMatchHistory`. Bot là danh sách cố định |
+| 14 | Mỗi thực thể chuyển thành một bảng? | Y (có giải thích) | 2 lớp lưu bền có bảng. Lớp thống kê bị bỏ ở Bước 5 như giáo trình. `PendingInvitation`, `MatchSession`, `PlayerMatchState`, `PlayerSession` chỉ tồn tại trong RAM khi đang chơi; kết quả trận được ghi vào `tblMatchHistory`. Bot là danh sách cố định |
 | 15 | Mỗi thuộc tính ánh xạ tới một trường của bảng? | Y | Trừ thuộc tính dẫn xuất (`totalScore`, `score`, `date`) đã bỏ ở Bước 5 |
 | 16 | Mỗi trường khóa có chỉ mục? | Y | PK `tblPlayer.id`, `tblMatchHistory.id`; UNIQUE `tblPlayer.username`; UNIQUE (`match_id`, `player_id`) |
 | 17 | Khóa ngoại NOT NULL? | Y | `tblMatchHistory.player_id` NOT NULL. `opponent_id` không phải khóa ngoại (chứa cả id bot) |
@@ -978,9 +846,8 @@ Sau bước 5 không có bảng nào chỉ còn lại một khóa ngoại, nên 
 | 5, 7 | Khung chứa mọi màn: nhận lời mời và lệnh vào trận dù người chơi đang ở màn nào | `MainActivity` |
 | 7–9 | Màn chơi | `GameFragment` |
 | 10–11 | Bảng kết quả | `ResultBottomSheetFragment` |
-| Ngoại lệ 9a | Hỏi "Thoát ván đấu?" | `ExitBottomSheetFragment` |
 
-Không vẽ: `LoginFragment` (đăng nhập là tiền điều kiện, không thuộc UC), `PvELobbyFragment` (UC-04), `LeaderboardFragment` (UC-06), `SingleLobbyFragment` (luyện tập, ngoài 3 UC).
+Không vẽ: `ExitBottomSheetFragment` (bảng "Thoát ván đấu?" chỉ có ở ngoại lệ 9a, biểu đồ tuần tự chỉ vẽ kịch bản chính), `LoginFragment` (đăng nhập là tiền điều kiện, không thuộc UC), `PvELobbyFragment` (UC-04), `LeaderboardFragment` (UC-06), `SingleLobbyFragment` (luyện tập, ngoài 3 UC).
 
 **Bước 2 – Lớp giao diện.**
 - Mỗi giao diện ở bước 1 thành một lớp View, giữ đúng tên lớp trong code.
@@ -990,21 +857,21 @@ Không vẽ: `LoginFragment` (đăng nhập là tiền điều kiện, không th
 
 **Bước 3 – Lớp truy cập dữ liệu (DAO) và lớp điều khiển.**
 - Trong giáo trình, trang JSP gọi thẳng DAO. App này gồm 2 chương trình (Android và server) nói chuyện qua TCP, nên cần thêm **lớp điều khiển** (Control, Bảng 1.3 của giáo trình) đứng giữa View và DAO. Thầy cũng yêu cầu vẽ cả client lẫn server.
-  - Client: `PvPLobbyViewModel` (điều khiển sảnh), `GameViewModel` (điều khiển ván), `ClientController` (lớp điều khiển chung: gửi yêu cầu, nhận gói tin, lưu ván vào máy).
+  - Client: `PvPLobbyViewModel` (điều khiển sảnh), `GameViewModel` (điều khiển ván), `ClientController` (lớp điều khiển chung: gửi yêu cầu, nhận gói tin, giữ người chơi đang đăng nhập trong bộ nhớ).
   - Server: `ServerController` (nhận gói tin và xử lý: người đang online, lời mời, trận đấu).
 - **DAO**: mỗi thao tác đọc / ghi dữ liệu mà kịch bản cần thành một phương thức DAO có tên, tham số, kiểu trả về:
-  - Đọc danh sách người chơi, cộng điểm PvP → `PlayerRepository`.
-  - Ghi lịch sử trận → `MatchHistoryRepository`.
+  - Đọc danh sách người chơi, cộng điểm PvP → `PlayerDAO`.
+  - Ghi lịch sử trận → `MatchHistoryDAO`.
   - Chọn từ bí mật, kiểm tra và chấm từ → `ServerWordleDictionary`.
-  - Lưu ván vào máy → `GameRecordDao`, `PlayerDao` (do `ClientController.saveGameResult` gọi).
-  - Giống lớp `DAO` của giáo trình: mỗi phía có một lớp cha `DAO` giữ kết nối `con`; mọi DAO truy cập CSDL kế thừa lớp này (server: `ExposedPlayerRepository`, `ExposedMatchHistoryRepository`; client: `PlayerDao`, `GameRecordDao`). Phía server, phần khai báo các hàm là interface `PlayerRepository`, `MatchHistoryRepository` (giáo trình khuyên DAO dạng interface).
+  - Client không có DAO: trận PvP do server lưu (`MatchHistoryDAO.recordMatch`, `PlayerDAO.addPvpScore`), máy chỉ hiện dữ liệu server gửi về.
+  - Giống lớp `DAO` của giáo trình: server có một lớp cha `DAO` giữ kết nối `con`; mọi DAO truy cập CSDL kế thừa lớp này (`PlayerDAO`, `MatchHistoryDAO`), đúng như `KihocDAO`, `DangkihocDAO`… kế thừa `DAO` trong giáo trình.
   - Kho từ (`ServerWordleDictionary`, `WordleDictionary`) đọc từ file, không dùng CSDL nên không kế thừa `DAO`.
 - Không vẽ: `LoginViewModel` (đăng nhập), `TcpSocketClient` và `ClientConnection` (chi tiết đọc / ghi socket, gộp vào đường TCP), `DatabaseFactory` (chỉ mở kết nối CSDL lúc khởi động). Chỉ ghi các phương thức của `ClientController` / `ServerController` mà UC-03 dùng.
 
 **Bước 4 – Lớp thực thể liên quan: lấy từ biểu đồ chung (mục A), giữ nguyên quan hệ.**
-- `OnlinePlayer` (một dòng trong sảnh), `ServerPlayerEntity` (người chơi, điểm), `PlayerSession` (phiên online), `PendingInvitation` (lời mời), `MatchSession`, `PlayerMatchState` (trận và trạng thái từng người), `ServerMatchRecord` (lịch sử trên server), `Player`, `GameRecord` (ván lưu trên máy).
-- Không có: `BotPlayer`, `GameOpponent` (chỉ dùng ở PvE), `LeaderboardEntryDto`, `LeaderboardEntry` (UC-06).
-- `GuessResult`, `GameResultData`, `PlayerEntity` là lớp phụ trợ, không phải thực thể (mục A4).
+- `OnlinePlayer` (một dòng trong sảnh) và lớp cha `GameOpponent` (đối thủ; `GameViewModel.initPvpGame` nhận kiểu này), `Player` (người chơi, điểm), `PlayerSession` (phiên online), `PendingInvitation` (lời mời), `MatchSession`, `PlayerMatchState` (trận và trạng thái từng người), `MatchRecord` (kết quả trận do server lưu).
+- Không có: `BotPlayer` (chỉ dùng ở PvE), `LeaderboardEntry` (UC-06).
+- `GuessResult`, `GameResultData` là lớp phụ trợ, không phải thực thể (mục A4).
 
 **Thiết kế động (mục 4.3.2, bước 2): kịch bản v.3 và biểu đồ tuần tự.**
 - Vẽ **một** biểu đồ tuần tự cho cả chức năng: thách đấu → vào trận → đoán từ (loop) → kết thúc trận.
@@ -1023,13 +890,12 @@ Không vẽ: `LoginFragment` (đăng nhập là tiền điều kiện, không th
 | **IncomingInviteDialog** (View, trên máy Opponent) – `dialog_incoming_invite.xml` | Nhãn "LỜI MỜI ĐẤU", chữ cái đầu, "{tên} muốn thách đấu bạn!", "Điểm: x.x". Nút TỪ CHỐI, **CHẤP NHẬN** |
 | **GameFragment** (View) – `fragment_game.xml` | Đầu màn: "PvP", "vs {đối thủ}", đồng hồ "30s", nút X (thoát). Bảng đối thủ (nhãn tên đối thủ, "đang đoán..." / "✓ n" / "✗"), bảng của bạn (nhãn "Bạn"), dòng báo lỗi (ví dụ "Cần đủ 5 chữ cái!"), "Đang chờ đối thủ hoàn thành..." khi mình đã xong, bàn phím |
 | **ResultBottomSheetFragment** (View) – `bottom_sheet_result.xml` | Biểu tượng và tiêu đề "CHIẾN THẮNG!" / "HÒA!" / "THUA!", "Từ bí mật: …", Điểm "+1.0" · Lượt "3/6" · Thời gian "45s". Nút TÁI ĐẤU, **VỀ MENU**. Khi đã mời tái đấu: "Đang chờ đối thủ xác nhận tái đấu..." và nút HỦY YÊU CẦU |
-| **ExitBottomSheetFragment** (View) – `bottom_sheet_exit.xml` | "Thoát ván đấu?", "Bạn sẽ bị tính thua (0 điểm).". Nút TIẾP TỤC CHƠI, BỎ CUỘC |
 
 ### C2. Biểu đồ lớp thiết kế
 
-> **Cách vẽ:** chia biểu đồ thành 2 package giống biểu đồ CSDL: `client` (ứng dụng Android) và `server`. Các lớp xếp trong package của mình theo tầng View → Control → DAO → Entity. Giữa hai package chỉ có đường `ClientController – ServerController (TCP)` (và đường thực thể nối sang bot ở UC-04). D2, E2 chia y như vậy.
+> **Cách vẽ:** chia biểu đồ thành 3 package giống code: `client` (ứng dụng Android), `server` và `shared` (module `:shared`, chứa lớp thực thể dùng chung). Các lớp xếp trong package của mình theo tầng View → Control → DAO → Entity. Giữa `client` và `server` chỉ có đường `ClientController – ServerController (TCP)`; các đường còn lại đi sang thực thể trong `shared`. D2, E2 chia y như vậy.
 >
-> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_pvp_lobby.xml` – PvPLobbyFragment · `dialog_challenge_confirm.xml` – ChallengeConfirmDialog · `activity_main.xml` – MainActivity · `dialog_incoming_invite.xml` – IncomingInviteDialog · `fragment_game.xml` – GameFragment · `bottom_sheet_result.xml` – ResultBottomSheetFragment · `bottom_sheet_exit.xml` – ExitBottomSheetFragment. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
+> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_pvp_lobby.xml` – PvPLobbyFragment · `dialog_challenge_confirm.xml` – ChallengeConfirmDialog · `activity_main.xml` – MainActivity · `dialog_incoming_invite.xml` – IncomingInviteDialog · `fragment_game.xml` – GameFragment · `bottom_sheet_result.xml` – ResultBottomSheetFragment. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
 
 #### Package `client` (ứng dụng Android)
 
@@ -1121,13 +987,6 @@ btnBackMenu : submit
 resultData : GameResultData
 ```
 
-**ExitBottomSheetFragment (View)**
-```
-tvExitSubtitle : Label
-btnContinueGame : submit
-btnConfirmForfeit : submit
-```
-
 **Control (điều khiển)**
 
 **PvPLobbyViewModel (Control – client)**
@@ -1144,7 +1003,6 @@ rejectInvite(fromId : String)
 initPvpGame(matchId : String, opp : GameOpponent, timeoutSeconds : Int)
 handleKey(key : String)
 handlePvpMessage(msg : Message, targetMatchId : String)
-handleForfeit()
 requestRematch()
 leaveMatch()
 saveResultAndFinalize(winner : String, myG : Int, myT : Double, oppG : Int, oppT : Double, serverTotalScore : Double)
@@ -1165,32 +1023,11 @@ handleIncomingMessage(msg : Message)
 submitGuess(matchId : String, guess : String)
 requestRematch(matchId : String)
 leaveMatch(matchId : String)
-saveGameResult(player : Player, record : GameRecord, authoritativeTotalScore : Double) : Player
 updateSelfScore(score : Double)
+fetchHistory()
 ```
 
 **DAO (truy cập dữ liệu)**
-
-**DAO (DAO – lớp cha của các DAO Room, `data/local/DAO.kt`)**
-```
-con : RoomDatabase
-```
-Phương thức:
-```
-DAO(con : RoomDatabase)
-```
-
-**GameRecordDao (DAO – Room)**
-```
-insertRecord(record : GameRecord)
-getRecordsForPlayer(playerId : String) : List<GameRecord>
-```
-
-**PlayerDao (DAO – Room)**
-```
-getPlayerById(id : String) : PlayerEntity
-updatePlayer(player : PlayerEntity)
-```
 
 **Lớp phụ trợ (không phải entity; vẽ như lớp thường)**
 
@@ -1207,18 +1044,9 @@ score : Double
 secretWord : String
 ```
 
-**PlayerEntity** — `data/local/PlayerEntity.kt` (bảng Room `tblPlayer`)
-```
-id : String
-username : String
-passwordHash : String
-totalScore : Double
-pvpScore : Double
-pveScore : Double
-isScoreSynced : Boolean
-```
+**Entity (dùng chung, module `:shared` – vẽ trong package `shared`):** GameOpponent · OnlinePlayer · Player · MatchRecord
 
-**Entity (client):** OnlinePlayer · GameRecord · Player
+(`OnlinePlayer` chỉ ghi `pvpScore`, `status`; `id`, `username`, `totalScore` nằm ở lớp cha `GameOpponent`, như mục A2.)
 
 #### Package `server`
 
@@ -1268,61 +1096,47 @@ isValidGuess(word : String) : Boolean
 checkGuess(guess : String, secret : String) : List<String>
 ```
 
-**PlayerRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedPlayerRepository`)**
+**PlayerDAO (DAO – kế thừa `DAO`, truy vấn bảng `tblPlayer`)**
 ```
-getAllPlayers() : List<ServerPlayerEntity>
-findById(id : String) : ServerPlayerEntity
-addPvpScore(playerId : String, scoreDelta : Double) : ServerPlayerEntity
-```
-
-**ExposedPlayerRepository (DAO – kế thừa `DAO`, cài đặt `PlayerRepository`)**
-Phương thức:
-```
-ExposedPlayerRepository()
-```
-*(Các hàm của `PlayerRepository` được cài đặt ở đây, không ghi lại; xem đường kế thừa.)*
-
-**MatchHistoryRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedMatchHistoryRepository`)**
-```
-recordMatch(record : ServerMatchRecord) : Boolean
+PlayerDAO()
+getAllPlayers() : List<Player>
+findById(id : String) : Player
+addPvpScore(playerId : String, scoreDelta : Double) : Player
 ```
 
-**ExposedMatchHistoryRepository (DAO – kế thừa `DAO`, cài đặt `MatchHistoryRepository`)**
-Phương thức:
+**MatchHistoryDAO (DAO – kế thừa `DAO`, truy vấn bảng `tblMatchHistory`)**
 ```
-ExposedMatchHistoryRepository()
+MatchHistoryDAO()
+recordMatch(record : MatchRecord) : Boolean
 ```
-*(Các hàm của `MatchHistoryRepository` được cài đặt ở đây, không ghi lại; xem đường kế thừa.)*
 
-**Entity (server):** ServerPlayerEntity · PlayerSession · PendingInvitation · MatchSession · PlayerMatchState · ServerMatchRecord
+**Entity (server):** PlayerSession · PendingInvitation · MatchSession · PlayerMatchState
 
 Enum `MatchStatus` chỉ hiện ở kiểu thuộc tính `status : MatchStatus`, không nối (xem mục A2).
 
-> **Kế thừa (generalization, nét liền, tam giác rỗng ở lớp cha).** Có hai lớp cùng tên `DAO`, mỗi package một lớp; ghi `client::DAO`, `server::DAO` (cách ghi tên lớp kèm package của UML) để phân biệt:
-> - Package `client`: `PlayerDao —▷ client::DAO`, `GameRecordDao —▷ client::DAO`.
-> - Package `server`: `ExposedPlayerRepository —▷ server::DAO`, `ExposedMatchHistoryRepository —▷ server::DAO`; `ExposedPlayerRepository —▷ PlayerRepository`, `ExposedMatchHistoryRepository —▷ MatchHistoryRepository` (trong code là Kotlin interface; vẽ thành generalization như quy ước giáo trình).
+> **Kế thừa (generalization, nét liền, tam giác rỗng ở lớp cha).** Chỉ server có lớp `DAO` (client không có CSDL); trong phần chữ ghi `server::DAO` cho rõ package:
+> - Package `server`: `PlayerDAO —▷ server::DAO`, `MatchHistoryDAO —▷ server::DAO`, giống `KihocDAO —▷ DAO` của giáo trình.
 >
-> Trên Visual Paradigm, mỗi lớp `DAO` nằm trong package của nó nên trên hình chỉ cần ghi tên `DAO`; mũi tên kế thừa không bao giờ đi qua ranh giới hai package. Lớp `DAO` giữ kết nối `con` giống lớp `DAO` có `con : Connection` của giáo trình: server lấy kết nối do `DatabaseFactory.init()` mở, client nhận `AppDatabase` từ Room. `ServerController` chỉ gọi interface (`PlayerRepository`, `MatchHistoryRepository`), nên đường nối Control – DAO và lifeline trong biểu đồ tuần tự dùng tên interface; lớp `Exposed…` là phần cài đặt thật, có cùng các phương thức.
+> Lớp `DAO` giữ kết nối `con` giống lớp `DAO` có `con : Connection` của giáo trình: kết nối do `DatabaseFactory.init()` mở.
 
 **Đường nối**
 
 | Nhóm | Các cặp |
 |---|---|
-| DAO – DAO (kế thừa, client) | `PlayerDao` —▷ `client::DAO` · `GameRecordDao` —▷ `client::DAO` |
-| DAO – DAO (kế thừa, server) | `ExposedPlayerRepository` —▷ `server::DAO` · `ExposedMatchHistoryRepository` —▷ `server::DAO` · `ExposedPlayerRepository` —▷ `PlayerRepository` · `ExposedMatchHistoryRepository` —▷ `MatchHistoryRepository` |
-| View – View | MenuFragment – PvPLobbyFragment · PvPLobbyFragment – ChallengeConfirmDialog · MainActivity – IncomingInviteDialog · MainActivity – GameFragment · GameFragment – ResultBottomSheetFragment · GameFragment – ExitBottomSheetFragment · ResultBottomSheetFragment – MainActivity · MainActivity – PvPLobbyFragment |
+| DAO – DAO (kế thừa, server) | `PlayerDAO` —▷ `server::DAO` · `MatchHistoryDAO` —▷ `server::DAO` |
+| View – View | MenuFragment – PvPLobbyFragment · PvPLobbyFragment – ChallengeConfirmDialog · MainActivity – IncomingInviteDialog · MainActivity – GameFragment · GameFragment – ResultBottomSheetFragment · ResultBottomSheetFragment – MainActivity · MainActivity – PvPLobbyFragment |
 | View – Control | PvPLobbyFragment – PvPLobbyViewModel · GameFragment – GameViewModel · ResultBottomSheetFragment – GameViewModel · MainActivity – ClientController · IncomingInviteDialog – ClientController |
 | Control – Control | PvPLobbyViewModel – ClientController · GameViewModel – ClientController · ClientController – ServerController (TCP) |
-| Control – DAO | ClientController – GameRecordDao · ClientController – PlayerDao · ServerController – PlayerRepository · ServerController – ServerWordleDictionary · ServerController – MatchHistoryRepository |
+| Control – DAO | ServerController – PlayerDAO · ServerController – ServerWordleDictionary · ServerController – MatchHistoryDAO |
 | View – Entity | PvPLobbyFragment – OnlinePlayer · ChallengeConfirmDialog – OnlinePlayer · GameFragment – OnlinePlayer · ResultBottomSheetFragment – GameResultData |
-| Control/DAO – Entity | ServerController – PlayerSession · ServerController – PendingInvitation · ServerController – MatchSession · ServerController – PlayerMatchState · ServerController – ServerMatchRecord · PlayerRepository – ServerPlayerEntity · MatchHistoryRepository – ServerMatchRecord · ClientController – OnlinePlayer · ClientController – GameRecord · ClientController – Player · GameViewModel – GameRecord · GameViewModel – GameResultData · GameViewModel – GuessResult · GameRecordDao – GameRecord · PlayerDao – PlayerEntity |
-| Entity – Entity | MatchSession ◆— PlayerMatchState (playerA, playerB, winner) · PlayerMatchState ◇— ServerPlayerEntity (player) · PendingInvitation ◇— PlayerSession (inviter, target) · PlayerSession ◇— ServerPlayerEntity (player) · ServerMatchRecord ◇— ServerPlayerEntity (playerId, opponentId) · Player ◇— GameRecord (gameHistory) |
+| Control/DAO – Entity | GameViewModel – GameOpponent · ServerController – PlayerSession · ServerController – PendingInvitation · ServerController – MatchSession · ServerController – PlayerMatchState · ServerController – MatchRecord · PlayerDAO – Player · MatchHistoryDAO – MatchRecord · ClientController – OnlinePlayer · ClientController – Player · GameViewModel – GameResultData · GameViewModel – GuessResult |
+| Entity – Entity | MatchSession ◆— PlayerMatchState (playerA, playerB, winner) · PlayerMatchState ◇— Player (player) · PendingInvitation ◇— PlayerSession (inviter, target) · PlayerSession ◇— Player (player) · MatchRecord ◇— Player (playerId, opponentId) · OnlinePlayer —▷ GameOpponent |
 
 > **Mũi tên giữa server và client:** server gửi gói tin về client (`RECEIVE_INVITE`, `GAME_START`, `GUESS_RESULT`, `MATCH_END`…). Trên biểu đồ tuần tự, các mũi tên này đi từ ServerController tới ClientController hoặc GameViewModel (GameViewModel nghe gói tin của trận qua `ClientController.incomingMessages`). Tất cả đều chạy qua một đường nối duy nhất `ClientController – ServerController (TCP)` ở bảng trên, nên **không vẽ thêm đường nối trực tiếp** giữa lớp server và lớp client trong biểu đồ lớp.
 
 ### C3. Biểu đồ tuần tự – Thách đấu, chơi và kết thúc trận
 
-**Lifeline:** Player (actor) · MenuFragment · PvPLobbyFragment · ChallengeConfirmDialog · MainActivity · IncomingInviteDialog · GameFragment · ResultBottomSheetFragment · PvPLobbyViewModel · GameViewModel · ClientController · ServerController · ServerWordleDictionary · GameRecordDao · PlayerDao · PlayerRepository · MatchHistoryRepository · Player · ServerPlayerEntity · OnlinePlayer · PlayerSession · PendingInvitation · MatchSession · PlayerMatchState · ServerMatchRecord · GameRecord · GuessResult · Opponent (actor)
+**Lifeline:** Player (actor) · MenuFragment · PvPLobbyFragment · ChallengeConfirmDialog · MainActivity · IncomingInviteDialog · GameFragment · ResultBottomSheetFragment · PvPLobbyViewModel · GameViewModel · ClientController · ServerController · ServerWordleDictionary · PlayerDAO · MatchHistoryDAO · Player · OnlinePlayer · PlayerSession · PendingInvitation · MatchSession · PlayerMatchState · MatchRecord · GuessResult · Opponent (actor)
 
 *(MainActivity có mặt trên cả hai máy: trên máy Opponent nó mở IncomingInviteDialog, trên máy Player nó chuyển sang GameFragment khi nhận GAME_START. `Player` không kèm "(actor)" là lớp thực thể Player.)*
 
@@ -1332,7 +1146,7 @@ Enum `MatchStatus` chỉ hiện ở kiểu thuộc tính `status : MatchStatus`,
 > - **Reply Message**: nét đứt. Trả kết quả về đúng nơi đã gọi; "hiển thị" cho actor là Reply Message khi nó đáp lại thao tác của chính actor đó.
 > - **Send Message (TCP)**: nét liền, đầu mũi tên mở (bất đồng bộ). Gửi gói tin qua TCP rồi chạy tiếp, không chờ; gồm mọi gói client gửi lên và các gói server tự gửi xuống (RECEIVE_INVITE, GAME_START, MATCH_END) vì chúng không trả lời một yêu cầu của chính máy đó.
 > - **Reply Message (TCP)**: nét đứt. Gói server trả lời đúng yêu cầu vừa gửi từ cùng máy (ALL_PLAYERS_RESPONSE, GUESS_RESULT, HISTORY_RESPONSE, LEADERBOARD_RESPONSE, PVE_MATCH_RESULT_ACK).
-> - **Send Message** tới actor: màn tự hiện ra cho actor chưa thao tác gì, ví dụ bước 67 hộp thoại lời mời hiện trên máy Opponent, bước 107 màn chơi mở trên máy Player khi Opponent vừa đồng ý.
+> - **Send Message** tới actor: màn tự hiện ra cho actor chưa thao tác gì, ví dụ bước 58 hộp thoại lời mời hiện trên máy Opponent, bước 98 màn chơi mở trên máy Player khi Opponent vừa đồng ý.
 >
 > Chữ "(TCP)" chỉ để nhắc mũi tên này đi qua mạng giữa client và server; trên VP vẫn chọn đúng công cụ Send Message / Reply Message, và ghi tên gói tin trên nhãn mũi tên.
 
@@ -1340,244 +1154,224 @@ Enum `MatchStatus` chỉ hiện ở kiểu thuộc tính `status : MatchStatus`,
 |---|---|---|---|---|
 | 1 | Player (actor) → MenuFragment | click Người vs Người (cardPvp) | Call Message | Người chơi mở sảnh đối kháng |
 | 2 | MenuFragment → PvPLobbyFragment | gọi | Call Message | Mở sảnh đối kháng |
-| 3 | PvPLobbyFragment → PvPLobbyViewModel | gọi | Call Message | Nhờ PvPLobbyViewModel tải dữ liệu của sảnh: người chơi, danh sách online, lịch sử |
-| 4 | PvPLobbyViewModel ↺ | loadData() | Self Message | Tải dữ liệu của sảnh: người chơi, danh sách online, lịch sử |
-| 5 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 6 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 7 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc dòng người chơi theo id trong tblPlayer |
-| 8 | PlayerDao ↺ | getPlayerById() | Self Message | Đọc dòng người chơi theo id trong tblPlayer |
-| 9 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getPlayerById() về ClientController |
-| 10 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 11 | GameRecordDao ↺ | getRecordsForPlayer() | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 12 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của getRecordsForPlayer() về ClientController |
-| 13 | ClientController → Player | gọi | Call Message | Đưa dữ liệu sang lớp Player để đóng gói |
-| 14 | Player ↺ | Player() | Self Message | Đóng gói thông tin người chơi và lịch sử ván thành đối tượng Player |
-| 15 | Player → ClientController | trả về | Reply Message | Trả đối tượng Player vừa đóng gói về ClientController |
-| 16 | ClientController → PvPLobbyViewModel | trả về | Reply Message | Trả kết quả của getSessionPlayer() về PvPLobbyViewModel |
-| 17 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tài khoản đã lưu), rồi làm mới danh sách người chơi, lịch sử và gửi các ván PvE chưa đồng bộ |
-| 18 | ClientController ↺ | connectSession() | Self Message | Bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tài khoản đã lưu), rồi làm mới danh sách người chơi, lịch sử và gửi các ván PvE chưa đồng bộ |
-| 19 | ClientController ↺ | fetchAllPlayers() | Self Message | Gửi yêu cầu lấy danh sách mọi người chơi kèm trạng thái online |
-| 20 | ClientController → ServerController | gọi (ALL_PLAYERS_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu danh sách mọi người chơi |
-| 21 | ServerController ↺ | handleAllPlayersRequest() | Self Message | Xử lý yêu cầu danh sách người chơi |
-| 22 | ServerController → PlayerRepository | gọi | Call Message | Nhờ PlayerRepository đọc mọi người chơi trong tblPlayer của server |
-| 23 | PlayerRepository ↺ | getAllPlayers() | Self Message | Đọc mọi người chơi trong tblPlayer của server |
-| 24 | PlayerRepository → ServerPlayerEntity | gọi | Call Message | Đưa dữ liệu sang lớp ServerPlayerEntity để đóng gói |
-| 25 | ServerPlayerEntity ↺ | ServerPlayerEntity() | Self Message | Đóng gói mỗi dòng tblPlayer thành đối tượng người chơi |
-| 26 | ServerPlayerEntity → PlayerRepository | trả về | Reply Message | Trả đối tượng ServerPlayerEntity vừa đóng gói về PlayerRepository |
-| 27 | PlayerRepository → ServerController | trả về | Reply Message | Trả kết quả của getAllPlayers() về ServerController |
-| 28 | ServerController ↺ | getPlayerSession() (trạng thái online của từng người) | Self Message | Lấy phiên online để biết người chơi có online không, rảnh hay bận (trạng thái online của từng người) |
-| 29 | ServerController → PlayerSession | gọi | Call Message | Lấy phiên online có sẵn trong bộ nhớ server (`playerSessions`, tạo lúc đăng nhập); không đọc CSDL nên không đóng gói |
-| 30 | PlayerSession → ServerController | trả về | Reply Message | Trả phiên online (trạng thái, điểm) về ServerController |
-| 31 | ServerController → ClientController | trả về (ALL_PLAYERS_RESPONSE) | Reply Message (TCP) | Server gửi về danh sách người chơi kèm điểm và trạng thái online |
-| 32 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 33 | ClientController → OnlinePlayer | gọi | Call Message | Đưa dữ liệu sang lớp OnlinePlayer để đóng gói |
-| 34 | OnlinePlayer ↺ | OnlinePlayer() | Self Message | Đóng gói người chơi nhận được thành đối tượng OnlinePlayer |
-| 35 | OnlinePlayer → ClientController | trả về | Reply Message | Trả đối tượng OnlinePlayer vừa đóng gói về ClientController |
-| 36 | ClientController → PvPLobbyViewModel | trả về | Reply Message | Chuyển dữ liệu của gói ALL_PLAYERS_RESPONSE về PvPLobbyViewModel |
-| 37 | PvPLobbyViewModel → PvPLobbyFragment | trả về | Reply Message | Trả kết quả của loadData() về PvPLobbyFragment |
-| 38 | PvPLobbyFragment ↺ | renderOnlineList() | Self Message | Vẽ danh sách người chơi với nút MỜI / BẬN / OFFLINE |
-| 39 | PvPLobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy sảnh đối kháng: số người online, thống kê PvP, danh sách người chơi, lịch sử |
-| 40 | Player (actor) → PvPLobbyFragment | click MỜI (btnAction) | Call Message | Người chơi chọn người muốn thách đấu |
-| 41 | PvPLobbyFragment ↺ | showChallengeConfirmDialog() | Self Message | Mở hộp thoại xác nhận thách đấu với người vừa chọn |
-| 42 | PvPLobbyFragment → ChallengeConfirmDialog | gọi | Call Message | Mở hộp thoại xác nhận thách đấu |
-| 43 | ChallengeConfirmDialog → Player (actor) | hiển thị | Reply Message | Hiện hộp thoại "Thách đấu {tên}?" với nút HỦY / THÁCH ĐẤU |
-| 44 | Player (actor) → ChallengeConfirmDialog | click Thách đấu (btnConfirmSend) | Call Message | Người chơi xác nhận gửi lời mời |
-| 45 | ChallengeConfirmDialog → PvPLobbyFragment | trả về (người được mời) | Reply Message | Trả về PvPLobbyFragment: người được mời |
-| 46 | PvPLobbyFragment → PvPLobbyViewModel | gọi | Call Message | Nhờ PvPLobbyViewModel bắt đầu gửi lời mời và bật dải chờ phản hồi |
-| 47 | PvPLobbyViewModel ↺ | sendInvite() | Self Message | Bắt đầu gửi lời mời và bật dải chờ phản hồi |
-| 48 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi gói lời mời thách đấu lên server |
-| 49 | ClientController ↺ | sendInvite() | Self Message | Gửi gói lời mời thách đấu lên server |
-| 50 | ClientController → ServerController | gọi (SEND_INVITE) | Send Message (TCP) | Gửi lời mời thách đấu (id người được mời) lên server |
-| 51 | ClientController → PvPLobbyViewModel | trả về | Reply Message | Trả kết quả của sendInvite() về PvPLobbyViewModel |
-| 52 | PvPLobbyViewModel → PvPLobbyFragment | trả về | Reply Message | Trả kết quả của sendInvite() về PvPLobbyFragment |
-| 53 | PvPLobbyFragment → Player (actor) | hiển thị (dải "Đang chờ phản hồi") | Reply Message | Hiện dải "Đang chờ phản hồi..." và nút HỦY LỜI MỜI |
-| 54 | ServerController ↺ | sendInvite() | Self Message | Kiểm tra hai người rồi tạo lời mời |
-| 55 | ServerController ↺ | getPlayerSession() (người mời và người được mời) | Self Message | Lấy phiên online để biết người chơi có online không, rảnh hay bận (người mời và người được mời) |
-| 56 | ServerController → PlayerSession | gọi | Call Message | Lấy phiên online có sẵn trong bộ nhớ server (`playerSessions`, tạo lúc đăng nhập); không đọc CSDL nên không đóng gói |
-| 57 | PlayerSession → ServerController | trả về | Reply Message | Trả phiên online (trạng thái, điểm) về ServerController |
-| 58 | ServerController ↺ | getMatchForPlayer() (người được mời có đang trong trận không) | Self Message | Kiểm tra người đó có đang trong trận nào không (người được mời có đang trong trận không) |
-| 59 | ServerController → PendingInvitation | gọi | Call Message | Đưa dữ liệu sang lớp PendingInvitation để đóng gói |
-| 60 | PendingInvitation ↺ | PendingInvitation() | Self Message | Tạo lời mời đang chờ (người mời, người được mời, hẹn giờ 15 giây) |
-| 61 | PendingInvitation → ServerController | trả về | Reply Message | Trả đối tượng PendingInvitation vừa đóng gói về ServerController |
-| 62 | ServerController → ClientController | gọi (RECEIVE_INVITE, tới máy Opponent) | Send Message (TCP) | Server chuyển lời mời tới máy người được mời (tới máy Opponent) |
-| 63 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 64 | ClientController → MainActivity | gọi | Call Message | Chuyển gói RECEIVE_INVITE vừa nhận tới MainActivity để xử lý |
-| 65 | MainActivity ↺ | handleIncomingInvite() | Self Message | Nhận lời mời và mở hộp thoại lời mời |
-| 66 | MainActivity → IncomingInviteDialog | gọi | Call Message | Mở hộp thoại lời mời |
-| 67 | IncomingInviteDialog → Opponent (actor) | hiển thị | Send Message | Máy đối thủ hiện hộp thoại "{tên} muốn thách đấu bạn!" với nút TỪ CHỐI / CHẤP NHẬN |
-| 68 | Opponent (actor) → IncomingInviteDialog | click Chấp nhận (btnInviteAccept) | Call Message | Đối thủ đồng ý vào trận |
-| 69 | IncomingInviteDialog ↺ | answer() | Self Message | Xử lý câu trả lời của người được mời |
-| 70 | IncomingInviteDialog → ClientController | gọi | Call Message | Nhờ ClientController gửi gói đồng ý lời mời lên server |
-| 71 | ClientController ↺ | acceptInvite() | Self Message | Gửi gói đồng ý lời mời lên server |
-| 72 | ClientController → ServerController | gọi (RESPOND_INVITE) | Send Message (TCP) | Gửi câu trả lời lời mời lên server |
-| 73 | ServerController ↺ | respondInvite() | Self Message | Xử lý câu trả lời lời mời |
-| 74 | ServerController ↺ | markPlayersBusyIfIdle() | Self Message | Đặt cả hai người sang bận nếu cả hai đang rảnh |
-| 75 | ServerController → PlayerSession | gọi (đặt cả hai sang busy) | Call Message | Đổi trạng thái trong phiên online có sẵn của cả hai người sang busy |
-| 76 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 77 | ServerController ↺ | createMatch() | Self Message | Tạo trận mới cho hai người |
-| 78 | ServerController → ServerWordleDictionary | gọi | Call Message | Nhờ ServerWordleDictionary chọn ngẫu nhiên một từ bí mật 5 chữ |
-| 79 | ServerWordleDictionary ↺ | getRandomWord() | Self Message | Chọn ngẫu nhiên một từ bí mật 5 chữ |
-| 80 | ServerWordleDictionary → ServerController | trả về | Reply Message | Trả kết quả của getRandomWord() về ServerController |
-| 81 | ServerController → PlayerMatchState | gọi | Call Message | Đưa dữ liệu sang lớp PlayerMatchState để đóng gói |
-| 82 | PlayerMatchState ↺ | PlayerMatchState() (playerA, playerB) | Self Message | Tạo trạng thái trong trận cho từng người (playerA, playerB) |
-| 83 | PlayerMatchState → ServerController | trả về | Reply Message | Trả đối tượng PlayerMatchState vừa đóng gói về ServerController |
-| 84 | ServerController → MatchSession | gọi | Call Message | Đưa dữ liệu sang lớp MatchSession để đóng gói |
-| 85 | MatchSession ↺ | MatchSession() | Self Message | Đóng gói trận mới: mã trận, từ bí mật, hai trạng thái người chơi |
-| 86 | MatchSession → ServerController | trả về | Reply Message | Trả đối tượng MatchSession vừa đóng gói về ServerController |
-| 87 | ServerController → ClientController | trả về (GAME_START, gửi cho cả hai máy) | Send Message (TCP) | Server báo trận bắt đầu (mã trận, đối thủ, thời gian mỗi lượt) cho cả hai máy (gửi cho cả hai máy) |
-| 88 | ServerController ↺ | startPlayerTimer() (cho cả hai người) | Self Message | Bật đồng hồ 30 giây phía server cho lượt đầu của cả hai người; hết giờ mà chưa đoán thì lượt đó bị tính là đã dùng |
-| 89 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 90 | ClientController → MainActivity | trả về | Reply Message | Chuyển dữ liệu của gói GAME_START về MainActivity |
-| 91 | MainActivity ↺ | handleGameStart() | Self Message | Nhận lệnh bắt đầu trận và chuẩn bị chuyển sang màn chơi |
-| 92 | MainActivity → ClientController | gọi (chuyển sang màn chơi) | Call Message | Nhờ ClientController báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) (chuyển sang màn chơi) |
-| 93 | ClientController ↺ | setPlayerStatus() | Self Message | Báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
-| 94 | ClientController → ServerController | gọi (SET_PLAYER_STATUS = busy) | Send Message (TCP) | Báo server trạng thái mới của người chơi: busy |
-| 95 | ServerController ↺ | handleSetPlayerStatus() | Self Message | Nhận gói báo trạng thái busy của máy Player |
-| 96 | ServerController ↺ | setPlayerStatus() | Self Message | Ghi trạng thái busy cho người chơi |
-| 97 | ServerController → PlayerSession | gọi (status = busy) | Call Message | Đổi trạng thái trong phiên online có sẵn sang busy |
-| 98 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 99 | MainActivity → GameFragment | gọi | Call Message | Mở màn chơi |
-| 100 | GameFragment → OnlinePlayer | gọi (đối thủ của ván) | Call Message | Đưa dữ liệu sang lớp OnlinePlayer để đóng gói (đối thủ của ván) |
-| 101 | OnlinePlayer ↺ | OnlinePlayer() | Self Message | Đóng gói người chơi nhận được thành đối tượng OnlinePlayer |
-| 102 | OnlinePlayer → GameFragment | trả về | Reply Message | Trả đối tượng OnlinePlayer vừa đóng gói về GameFragment |
-| 103 | GameFragment → GameViewModel | gọi | Call Message | Nhờ GameViewModel chuẩn bị ván PvP: lưu mã trận, đối thủ, thời gian mỗi lượt, bật đồng hồ 30 giây |
-| 104 | GameViewModel ↺ | initPvpGame() | Self Message | Chuẩn bị ván PvP: lưu mã trận, đối thủ, thời gian mỗi lượt, bật đồng hồ 30 giây |
-| 105 | GameViewModel ↺ | startPvpVisualTimer() | Self Message | Bật đồng hồ 30 giây đếm ngược trên màn cho lượt đầu |
-| 106 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của initPvpGame() về GameFragment |
-| 107 | GameFragment → Player (actor) | hiển thị | Send Message | Hiện màn chơi: đối thủ, đồng hồ 30 giây, hai bảng, bàn phím |
+| 3 | PvPLobbyFragment → PvPLobbyViewModel | gọi | Call Message | Nhờ PvPLobbyViewModel tải dữ liệu của sảnh |
+| 4 | PvPLobbyViewModel ↺ | loadData() | Self Message | Tải dữ liệu của sảnh: lấy người chơi đang đăng nhập, rồi nhờ ClientController làm mới danh sách người chơi (và lịch sử đấu, không vẽ) |
+| 5 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (giữ trong bộ nhớ) |
+| 6 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập; ClientController giữ sẵn trong bộ nhớ từ lúc đăng nhập (không đọc CSDL) |
+| 7 | ClientController → PvPLobbyViewModel | trả về | Reply Message | Trả người chơi (Player) về PvPLobbyViewModel |
+| 8 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tên và mật khẩu đã băm giữ trong bộ nhớ), rồi gửi yêu cầu danh sách người chơi và lịch sử đấu |
+| 9 | ClientController ↺ | connectSession() | Self Message | Bảo đảm đã đăng nhập với server (chưa thì đăng nhập lại bằng tên và mật khẩu đã băm giữ trong bộ nhớ), rồi gửi yêu cầu danh sách người chơi và lịch sử đấu |
+| 10 | ClientController ↺ | fetchAllPlayers() | Self Message | Gửi yêu cầu lấy danh sách mọi người chơi kèm trạng thái online |
+| 11 | ClientController → ServerController | gọi (ALL_PLAYERS_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu danh sách mọi người chơi |
+| 12 | ServerController ↺ | handleAllPlayersRequest() | Self Message | Xử lý yêu cầu danh sách người chơi |
+| 13 | ServerController → PlayerDAO | gọi | Call Message | Nhờ PlayerDAO đọc mọi người chơi trong tblPlayer của server |
+| 14 | PlayerDAO ↺ | getAllPlayers() | Self Message | Đọc mọi người chơi trong tblPlayer của server |
+| 15 | PlayerDAO → Player | gọi | Call Message | Đưa dữ liệu sang lớp Player để đóng gói |
+| 16 | Player ↺ | Player() | Self Message | Đóng gói mỗi dòng tblPlayer thành đối tượng người chơi |
+| 17 | Player → PlayerDAO | trả về | Reply Message | Trả đối tượng Player vừa đóng gói về PlayerDAO |
+| 18 | PlayerDAO → ServerController | trả về | Reply Message | Trả kết quả của getAllPlayers() về ServerController |
+| 19 | ServerController ↺ | getPlayerSession() (trạng thái online của từng người) | Self Message | Lấy phiên online để biết người chơi có online không, rảnh hay bận (trạng thái online của từng người) |
+| 20 | ServerController → PlayerSession | gọi | Call Message | Lấy phiên online có sẵn trong bộ nhớ server (`playerSessions`, tạo lúc đăng nhập); không đọc CSDL nên không đóng gói |
+| 21 | PlayerSession → ServerController | trả về | Reply Message | Trả phiên online (trạng thái, điểm) về ServerController |
+| 22 | ServerController → ClientController | trả về (ALL_PLAYERS_RESPONSE) | Reply Message (TCP) | Server gửi về danh sách người chơi kèm điểm và trạng thái online |
+| 23 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
+| 24 | ClientController → OnlinePlayer | gọi | Call Message | Đưa dữ liệu sang lớp OnlinePlayer để đóng gói |
+| 25 | OnlinePlayer ↺ | OnlinePlayer() | Self Message | Đóng gói người chơi nhận được thành đối tượng OnlinePlayer |
+| 26 | OnlinePlayer → ClientController | trả về | Reply Message | Trả đối tượng OnlinePlayer vừa đóng gói về ClientController |
+| 27 | ClientController → PvPLobbyViewModel | trả về | Reply Message | Chuyển dữ liệu của gói ALL_PLAYERS_RESPONSE về PvPLobbyViewModel |
+| 28 | PvPLobbyViewModel → PvPLobbyFragment | trả về | Reply Message | Trả kết quả của loadData() về PvPLobbyFragment |
+| 29 | PvPLobbyFragment ↺ | renderOnlineList() | Self Message | Vẽ danh sách người chơi với nút MỜI / BẬN / OFFLINE |
+| 30 | PvPLobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy sảnh đối kháng: số người online, thống kê PvP, danh sách người chơi, lịch sử |
+| 31 | Player (actor) → PvPLobbyFragment | click MỜI (btnAction) | Call Message | Người chơi chọn người muốn thách đấu |
+| 32 | PvPLobbyFragment ↺ | showChallengeConfirmDialog() | Self Message | Mở hộp thoại xác nhận thách đấu với người vừa chọn |
+| 33 | PvPLobbyFragment → ChallengeConfirmDialog | gọi | Call Message | Mở hộp thoại xác nhận thách đấu |
+| 34 | ChallengeConfirmDialog → Player (actor) | hiển thị | Reply Message | Hiện hộp thoại "Thách đấu {tên}?" với nút HỦY / THÁCH ĐẤU |
+| 35 | Player (actor) → ChallengeConfirmDialog | click Thách đấu (btnConfirmSend) | Call Message | Người chơi xác nhận gửi lời mời |
+| 36 | ChallengeConfirmDialog → PvPLobbyFragment | trả về (người được mời) | Reply Message | Trả về PvPLobbyFragment: người được mời |
+| 37 | PvPLobbyFragment → PvPLobbyViewModel | gọi | Call Message | Nhờ PvPLobbyViewModel bắt đầu gửi lời mời và bật dải chờ phản hồi |
+| 38 | PvPLobbyViewModel ↺ | sendInvite() | Self Message | Bắt đầu gửi lời mời và bật dải chờ phản hồi |
+| 39 | PvPLobbyViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi gói lời mời thách đấu lên server |
+| 40 | ClientController ↺ | sendInvite() | Self Message | Gửi gói lời mời thách đấu lên server |
+| 41 | ClientController → ServerController | gọi (SEND_INVITE) | Send Message (TCP) | Gửi lời mời thách đấu (id người được mời) lên server |
+| 42 | ClientController → PvPLobbyViewModel | trả về | Reply Message | Trả kết quả của sendInvite() về PvPLobbyViewModel |
+| 43 | PvPLobbyViewModel → PvPLobbyFragment | trả về | Reply Message | Trả kết quả của sendInvite() về PvPLobbyFragment |
+| 44 | PvPLobbyFragment → Player (actor) | hiển thị (dải "Đang chờ phản hồi") | Reply Message | Hiện dải "Đang chờ phản hồi..." và nút HỦY LỜI MỜI |
+| 45 | ServerController ↺ | sendInvite() | Self Message | Kiểm tra hai người rồi tạo lời mời |
+| 46 | ServerController ↺ | getPlayerSession() (người mời và người được mời) | Self Message | Lấy phiên online để biết người chơi có online không, rảnh hay bận (người mời và người được mời) |
+| 47 | ServerController → PlayerSession | gọi | Call Message | Lấy phiên online có sẵn trong bộ nhớ server (`playerSessions`, tạo lúc đăng nhập); không đọc CSDL nên không đóng gói |
+| 48 | PlayerSession → ServerController | trả về | Reply Message | Trả phiên online (trạng thái, điểm) về ServerController |
+| 49 | ServerController ↺ | getMatchForPlayer() (người được mời có đang trong trận không) | Self Message | Kiểm tra người đó có đang trong trận nào không (người được mời có đang trong trận không) |
+| 50 | ServerController → PendingInvitation | gọi | Call Message | Đưa dữ liệu sang lớp PendingInvitation để đóng gói |
+| 51 | PendingInvitation ↺ | PendingInvitation() | Self Message | Tạo lời mời đang chờ (người mời, người được mời, hẹn giờ 15 giây) |
+| 52 | PendingInvitation → ServerController | trả về | Reply Message | Trả đối tượng PendingInvitation vừa đóng gói về ServerController |
+| 53 | ServerController → ClientController | gọi (RECEIVE_INVITE, tới máy Opponent) | Send Message (TCP) | Server chuyển lời mời tới máy người được mời (tới máy Opponent) |
+| 54 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
+| 55 | ClientController → MainActivity | gọi | Call Message | Chuyển gói RECEIVE_INVITE vừa nhận tới MainActivity để xử lý |
+| 56 | MainActivity ↺ | handleIncomingInvite() | Self Message | Nhận lời mời và mở hộp thoại lời mời |
+| 57 | MainActivity → IncomingInviteDialog | gọi | Call Message | Mở hộp thoại lời mời |
+| 58 | IncomingInviteDialog → Opponent (actor) | hiển thị | Send Message | Máy đối thủ hiện hộp thoại "{tên} muốn thách đấu bạn!" với nút TỪ CHỐI / CHẤP NHẬN |
+| 59 | Opponent (actor) → IncomingInviteDialog | click Chấp nhận (btnInviteAccept) | Call Message | Đối thủ đồng ý vào trận |
+| 60 | IncomingInviteDialog ↺ | answer() | Self Message | Xử lý câu trả lời của người được mời |
+| 61 | IncomingInviteDialog → ClientController | gọi | Call Message | Nhờ ClientController gửi gói đồng ý lời mời lên server |
+| 62 | ClientController ↺ | acceptInvite() | Self Message | Gửi gói đồng ý lời mời lên server |
+| 63 | ClientController → ServerController | gọi (RESPOND_INVITE) | Send Message (TCP) | Gửi câu trả lời lời mời lên server |
+| 64 | ServerController ↺ | respondInvite() | Self Message | Xử lý câu trả lời lời mời |
+| 65 | ServerController ↺ | markPlayersBusyIfIdle() | Self Message | Đặt cả hai người sang bận nếu cả hai đang rảnh |
+| 66 | ServerController → PlayerSession | gọi (đặt cả hai sang busy) | Call Message | Đổi trạng thái trong phiên online có sẵn của cả hai người sang busy |
+| 67 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 68 | ServerController ↺ | createMatch() | Self Message | Tạo trận mới cho hai người |
+| 69 | ServerController → ServerWordleDictionary | gọi | Call Message | Nhờ ServerWordleDictionary chọn ngẫu nhiên một từ bí mật 5 chữ |
+| 70 | ServerWordleDictionary ↺ | getRandomWord() | Self Message | Chọn ngẫu nhiên một từ bí mật 5 chữ |
+| 71 | ServerWordleDictionary → ServerController | trả về | Reply Message | Trả kết quả của getRandomWord() về ServerController |
+| 72 | ServerController → PlayerMatchState | gọi | Call Message | Đưa dữ liệu sang lớp PlayerMatchState để đóng gói |
+| 73 | PlayerMatchState ↺ | PlayerMatchState() (playerA, playerB) | Self Message | Tạo trạng thái trong trận cho từng người (playerA, playerB) |
+| 74 | PlayerMatchState → ServerController | trả về | Reply Message | Trả đối tượng PlayerMatchState vừa đóng gói về ServerController |
+| 75 | ServerController → MatchSession | gọi | Call Message | Đưa dữ liệu sang lớp MatchSession để đóng gói |
+| 76 | MatchSession ↺ | MatchSession() | Self Message | Đóng gói trận mới: mã trận, từ bí mật, hai trạng thái người chơi |
+| 77 | MatchSession → ServerController | trả về | Reply Message | Trả đối tượng MatchSession vừa đóng gói về ServerController |
+| 78 | ServerController → ClientController | trả về (GAME_START, gửi cho cả hai máy) | Send Message (TCP) | Server báo trận bắt đầu (mã trận, đối thủ, thời gian mỗi lượt) cho cả hai máy (gửi cho cả hai máy) |
+| 79 | ServerController ↺ | startPlayerTimer() (cho cả hai người) | Self Message | Bật đồng hồ 30 giây phía server cho lượt đầu của cả hai người; hết giờ mà chưa đoán thì lượt đó bị tính là đã dùng |
+| 80 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
+| 81 | ClientController → MainActivity | trả về | Reply Message | Chuyển dữ liệu của gói GAME_START về MainActivity |
+| 82 | MainActivity ↺ | handleGameStart() | Self Message | Nhận lệnh bắt đầu trận và chuẩn bị chuyển sang màn chơi |
+| 83 | MainActivity → ClientController | gọi (chuyển sang màn chơi) | Call Message | Nhờ ClientController báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) (chuyển sang màn chơi) |
+| 84 | ClientController ↺ | setPlayerStatus() | Self Message | Báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
+| 85 | ClientController → ServerController | gọi (SET_PLAYER_STATUS = busy) | Send Message (TCP) | Báo server trạng thái mới của người chơi: busy |
+| 86 | ServerController ↺ | handleSetPlayerStatus() | Self Message | Nhận gói báo trạng thái busy của máy Player |
+| 87 | ServerController ↺ | setPlayerStatus() | Self Message | Ghi trạng thái busy cho người chơi |
+| 88 | ServerController → PlayerSession | gọi (status = busy) | Call Message | Đổi trạng thái trong phiên online có sẵn sang busy |
+| 89 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 90 | MainActivity → GameFragment | gọi | Call Message | Mở màn chơi |
+| 91 | GameFragment → OnlinePlayer | gọi (đối thủ của ván) | Call Message | Đưa dữ liệu sang lớp OnlinePlayer để đóng gói (đối thủ của ván) |
+| 92 | OnlinePlayer ↺ | OnlinePlayer() | Self Message | Đóng gói người chơi nhận được thành đối tượng OnlinePlayer |
+| 93 | OnlinePlayer → GameFragment | trả về | Reply Message | Trả đối tượng OnlinePlayer vừa đóng gói về GameFragment |
+| 94 | GameFragment → GameViewModel | gọi | Call Message | Nhờ GameViewModel chuẩn bị ván PvP: lưu mã trận, đối thủ, thời gian mỗi lượt, bật đồng hồ 30 giây |
+| 95 | GameViewModel ↺ | initPvpGame() | Self Message | Chuẩn bị ván PvP: lưu mã trận, đối thủ, thời gian mỗi lượt, bật đồng hồ 30 giây |
+| 96 | GameViewModel ↺ | startPvpVisualTimer() | Self Message | Bật đồng hồ 30 giây đếm ngược trên màn cho lượt đầu |
+| 97 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của initPvpGame() về GameFragment |
+| 98 | GameFragment → Player (actor) | hiển thị | Send Message | Hiện màn chơi: đối thủ, đồng hồ 30 giây, hai bảng, bàn phím |
 
 **loop** [chưa kết thúc trận]:
 
 | # | Từ → Tới | Nhãn | Loại mũi tên (công cụ VP) | Ý nghĩa |
 |---|---|---|---|---|
-| 108 | Player (actor) → GameFragment | gõ 5 chữ, click ENTER (keyboardView) | Call Message | Người chơi gửi một lượt đoán |
-| 109 | GameFragment → GameViewModel | gọi | Call Message | Nhờ GameViewModel xử lý phím vừa bấm; ENTER thì gửi từ đang gõ |
-| 110 | GameViewModel ↺ | handleKey() | Self Message | Xử lý phím vừa bấm; ENTER thì gửi từ đang gõ |
-| 111 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi từ đoán lên server |
-| 112 | ClientController ↺ | submitGuess() | Self Message | Gửi từ đoán lên server |
-| 113 | ClientController → ServerController | gọi (SUBMIT_GUESS) | Send Message (TCP) | Gửi từ đoán (mã trận, từ) lên server |
-| 114 | ServerController ↺ | submitGuess() | Self Message | Xử lý từ đoán của người chơi |
-| 115 | ServerController → ServerWordleDictionary | gọi | Call Message | Nhờ ServerWordleDictionary kiểm tra từ có trong từ điển không |
-| 116 | ServerWordleDictionary ↺ | isValidGuess() | Self Message | Kiểm tra từ có trong từ điển không |
-| 117 | ServerWordleDictionary → ServerController | trả về | Reply Message | Trả kết quả của isValidGuess() về ServerController |
-| 118 | ServerController → ServerWordleDictionary | gọi | Call Message | Nhờ ServerWordleDictionary chấm màu từng ô của từ đoán so với từ bí mật |
-| 119 | ServerWordleDictionary ↺ | checkGuess() | Self Message | Chấm màu từng ô của từ đoán so với từ bí mật |
-| 120 | ServerWordleDictionary → ServerController | trả về | Reply Message | Trả kết quả của checkGuess() về ServerController |
-| 121 | ServerController → PlayerMatchState | gọi | Call Message | Nhờ đối tượng PlayerMatchState lưu từ vừa đoán và màu từng ô vào trạng thái của người chơi |
-| 122 | PlayerMatchState ↺ | guesses.add(), results.add() | Self Message | Lưu từ vừa đoán và màu từng ô vào trạng thái của người chơi |
-| 123 | PlayerMatchState → ServerController | trả về | Reply Message | Trả trạng thái đã cập nhật về ServerController |
-| 124 | ServerController → ClientController | trả về (GUESS_RESULT) | Reply Message (TCP) | Server gửi về kết quả chấm màu của lượt đoán |
-| 125 | ClientController → GameViewModel | trả về | Reply Message | Chuyển dữ liệu của gói GUESS_RESULT về GameViewModel |
-| 126 | GameViewModel ↺ | handlePvpMessage() | Self Message | Xử lý gói tin của trận và cập nhật màn chơi |
-| 127 | GameViewModel → GuessResult | gọi | Call Message | Đưa dữ liệu sang lớp GuessResult để đóng gói |
-| 128 | GuessResult ↺ | GuessResult() | Self Message | Đóng gói từ đoán và màu 5 ô thành một hàng của bảng |
-| 129 | GuessResult → GameViewModel | trả về | Reply Message | Trả đối tượng GuessResult vừa đóng gói về GameViewModel |
-| 130 | GameViewModel ↺ | startPvpVisualTimer() | Self Message | Bật lại đồng hồ 30 giây trên màn cho lượt tiếp theo (khi chưa đoán đúng và còn lượt) |
-| 131 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của handlePvpMessage() về GameFragment |
-| 132 | GameFragment → Player (actor) | hiển thị | Reply Message | Hiện hàng vừa đoán với màu từng ô |
-| 133 | ServerController ↺ | sendOpponentProgress() | Self Message | Tạo gói tiến độ của người vừa đoán (số lượt, màu 5 ô, không có chữ) để báo cho đối thủ |
-| 134 | ServerController → ClientController | gọi (OPPONENT_PROGRESS, tới máy Opponent) | Send Message (TCP) | Gửi tiến độ của Player tới máy Opponent |
-| 135 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về (trên máy Opponent) và chuyển tới nơi xử lý |
-| 136 | ClientController → GameViewModel | trả về | Reply Message | Chuyển dữ liệu của gói OPPONENT_PROGRESS về GameViewModel trên máy Opponent |
-| 137 | GameViewModel ↺ | handlePvpMessage() | Self Message | Xử lý gói tiến độ của đối thủ |
-| 138 | GameViewModel → GuessResult | gọi | Call Message | Đưa màu 5 ô sang lớp GuessResult để đóng gói |
-| 139 | GuessResult ↺ | GuessResult() (chỉ có màu, không có chữ) | Self Message | Đóng gói một hàng của bảng đối thủ: 5 ô màu, chữ để trống |
-| 140 | GuessResult → GameViewModel | trả về | Reply Message | Trả đối tượng GuessResult vừa đóng gói về GameViewModel |
-| 141 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của handlePvpMessage() về GameFragment |
-| 142 | GameFragment → Opponent (actor) | hiển thị (bảng đối thủ thêm một hàng màu) | Send Message | Máy Opponent thấy bảng của Player thêm một hàng màu (không thấy chữ) |
-| 143 | ServerController → MatchSession | gọi | Call Message | Nhờ đối tượng MatchSession kiểm tra trận đã đủ điều kiện kết thúc chưa |
-| 144 | MatchSession ↺ | shouldFinish() | Self Message | Kiểm tra trận đã đủ điều kiện kết thúc chưa |
-| 145 | MatchSession → ServerController | trả về | Reply Message | Trả kết quả của shouldFinish() về ServerController |
-| 146 | ServerController ↺ | startPlayerTimer() (khi trận chưa kết thúc) | Self Message | Bật lại đồng hồ 30 giây phía server cho lượt tiếp theo của người vừa đoán |
+| 99 | Player (actor) → GameFragment | gõ 5 chữ, click ENTER (keyboardView) | Call Message | Người chơi gửi một lượt đoán |
+| 100 | GameFragment → GameViewModel | gọi | Call Message | Nhờ GameViewModel xử lý phím vừa bấm; ENTER thì gửi từ đang gõ |
+| 101 | GameViewModel ↺ | handleKey() | Self Message | Xử lý phím vừa bấm; ENTER thì gửi từ đang gõ |
+| 102 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi từ đoán lên server |
+| 103 | ClientController ↺ | submitGuess() | Self Message | Gửi từ đoán lên server |
+| 104 | ClientController → ServerController | gọi (SUBMIT_GUESS) | Send Message (TCP) | Gửi từ đoán (mã trận, từ) lên server |
+| 105 | ServerController ↺ | submitGuess() | Self Message | Xử lý từ đoán của người chơi |
+| 106 | ServerController → ServerWordleDictionary | gọi | Call Message | Nhờ ServerWordleDictionary kiểm tra từ có trong từ điển không |
+| 107 | ServerWordleDictionary ↺ | isValidGuess() | Self Message | Kiểm tra từ có trong từ điển không |
+| 108 | ServerWordleDictionary → ServerController | trả về | Reply Message | Trả kết quả của isValidGuess() về ServerController |
+| 109 | ServerController → ServerWordleDictionary | gọi | Call Message | Nhờ ServerWordleDictionary chấm màu từng ô của từ đoán so với từ bí mật |
+| 110 | ServerWordleDictionary ↺ | checkGuess() | Self Message | Chấm màu từng ô của từ đoán so với từ bí mật |
+| 111 | ServerWordleDictionary → ServerController | trả về | Reply Message | Trả kết quả của checkGuess() về ServerController |
+| 112 | ServerController → PlayerMatchState | gọi | Call Message | Nhờ đối tượng PlayerMatchState lưu từ vừa đoán và màu từng ô vào trạng thái của người chơi |
+| 113 | PlayerMatchState ↺ | guesses.add(), results.add() | Self Message | Lưu từ vừa đoán và màu từng ô vào trạng thái của người chơi |
+| 114 | PlayerMatchState → ServerController | trả về | Reply Message | Trả trạng thái đã cập nhật về ServerController |
+| 115 | ServerController → ClientController | trả về (GUESS_RESULT) | Reply Message (TCP) | Server gửi về kết quả chấm màu của lượt đoán |
+| 116 | ClientController → GameViewModel | trả về | Reply Message | Chuyển dữ liệu của gói GUESS_RESULT về GameViewModel |
+| 117 | GameViewModel ↺ | handlePvpMessage() | Self Message | Xử lý gói tin của trận và cập nhật màn chơi |
+| 118 | GameViewModel → GuessResult | gọi | Call Message | Đưa dữ liệu sang lớp GuessResult để đóng gói |
+| 119 | GuessResult ↺ | GuessResult() | Self Message | Đóng gói từ đoán và màu 5 ô thành một hàng của bảng |
+| 120 | GuessResult → GameViewModel | trả về | Reply Message | Trả đối tượng GuessResult vừa đóng gói về GameViewModel |
+| 121 | GameViewModel ↺ | startPvpVisualTimer() | Self Message | Bật lại đồng hồ 30 giây trên màn cho lượt tiếp theo (khi chưa đoán đúng và còn lượt) |
+| 122 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của handlePvpMessage() về GameFragment |
+| 123 | GameFragment → Player (actor) | hiển thị | Reply Message | Hiện hàng vừa đoán với màu từng ô |
+| 124 | ServerController ↺ | sendOpponentProgress() | Self Message | Tạo gói tiến độ của người vừa đoán (số lượt, màu 5 ô, không có chữ) để báo cho đối thủ |
+| 125 | ServerController → ClientController | gọi (OPPONENT_PROGRESS, tới máy Opponent) | Send Message (TCP) | Gửi tiến độ của Player tới máy Opponent |
+| 126 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về (trên máy Opponent) và chuyển tới nơi xử lý |
+| 127 | ClientController → GameViewModel | trả về | Reply Message | Chuyển dữ liệu của gói OPPONENT_PROGRESS về GameViewModel trên máy Opponent |
+| 128 | GameViewModel ↺ | handlePvpMessage() | Self Message | Xử lý gói tiến độ của đối thủ |
+| 129 | GameViewModel → GuessResult | gọi | Call Message | Đưa màu 5 ô sang lớp GuessResult để đóng gói |
+| 130 | GuessResult ↺ | GuessResult() (chỉ có màu, không có chữ) | Self Message | Đóng gói một hàng của bảng đối thủ: 5 ô màu, chữ để trống |
+| 131 | GuessResult → GameViewModel | trả về | Reply Message | Trả đối tượng GuessResult vừa đóng gói về GameViewModel |
+| 132 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của handlePvpMessage() về GameFragment |
+| 133 | GameFragment → Opponent (actor) | hiển thị (bảng đối thủ thêm một hàng màu) | Send Message | Máy Opponent thấy bảng của Player thêm một hàng màu (không thấy chữ) |
+| 134 | ServerController → MatchSession | gọi | Call Message | Nhờ đối tượng MatchSession kiểm tra trận đã đủ điều kiện kết thúc chưa |
+| 135 | MatchSession ↺ | shouldFinish() | Self Message | Kiểm tra trận đã đủ điều kiện kết thúc chưa |
+| 136 | MatchSession → ServerController | trả về | Reply Message | Trả kết quả của shouldFinish() về ServerController |
+| 137 | ServerController ↺ | startPlayerTimer() (khi trận chưa kết thúc) | Self Message | Bật lại đồng hồ 30 giây phía server cho lượt tiếp theo của người vừa đoán |
 
 **end loop**. Khi `shouldFinish() = true`:
 
 | # | Từ → Tới | Nhãn | Loại mũi tên (công cụ VP) | Ý nghĩa |
 |---|---|---|---|---|
-| 147 | ServerController ↺ | finishMatch() | Self Message | Kết thúc trận: ghi lịch sử, cộng điểm, báo kết quả cho hai máy |
-| 148 | ServerController → MatchSession | gọi | Call Message | Nhờ đối tượng MatchSession xác định kết quả trận: ai thắng hay hòa |
-| 149 | MatchSession ↺ | determineResult() | Self Message | Xác định kết quả trận: ai thắng hay hòa |
-| 150 | MatchSession → ServerController | trả về | Reply Message | Trả kết quả của determineResult() về ServerController |
-| 151 | ServerController ↺ | cancelPlayerTimer() (cả hai người) | Self Message | Tắt đồng hồ lượt của cả hai người vì trận đã kết thúc |
-| 152 | ServerController ↺ | setPlayerStatus() (vẫn busy khi xem kết quả) | Self Message | Giữ busy cho người đang xem bảng kết quả (người đã rời trận thì về idle) |
-| 153 | ServerController → PlayerSession | gọi | Call Message | Ghi trạng thái vào phiên online có sẵn của từng người |
-| 154 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 155 | ServerController → ServerMatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp ServerMatchRecord để đóng gói |
-| 156 | ServerMatchRecord ↺ | ServerMatchRecord() (2 bản ghi, mỗi người một) | Self Message | Đóng gói kết quả trận thành bản ghi lịch sử (2 bản ghi, mỗi người một) |
-| 157 | ServerMatchRecord → ServerController | trả về | Reply Message | Trả đối tượng ServerMatchRecord vừa đóng gói về ServerController |
-| 158 | ServerController → MatchHistoryRepository | gọi | Call Message | Nhờ MatchHistoryRepository ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
-| 159 | MatchHistoryRepository ↺ | recordMatch() | Self Message | Ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
-| 160 | MatchHistoryRepository → ServerController | trả về | Reply Message | Trả kết quả của recordMatch() về ServerController |
-| 161 | ServerController → PlayerRepository | gọi | Call Message | Nhờ PlayerRepository cộng điểm PvP trong tblPlayer (thắng 1, hòa 0,5) |
-| 162 | PlayerRepository ↺ | addPvpScore() (người thắng; hòa thì cả hai) | Self Message | Cộng điểm PvP trong tblPlayer (thắng 1, hòa 0,5) (người thắng; hòa thì cả hai) |
-| 163 | PlayerRepository → ServerController | trả về | Reply Message | Trả kết quả của addPvpScore() về ServerController |
-| 164 | ServerController ↺ | updatePlayerScores() | Self Message | Cập nhật điểm mới vào phiên online của người chơi |
-| 165 | ServerController → PlayerSession | gọi | Call Message | Ghi điểm mới vào phiên online có sẵn trong bộ nhớ (`pvpScore`, `pveScore`, `totalScore`) |
-| 166 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 167 | ServerController → ClientController | trả về (MATCH_END) | Send Message (TCP) | Server báo trận kết thúc: người thắng, từ bí mật, điểm mới |
-| 168 | ClientController → GameViewModel | trả về | Reply Message | Chuyển dữ liệu của gói MATCH_END về GameViewModel |
-| 169 | GameViewModel ↺ | handlePvpMessage() | Self Message | Xử lý gói tin của trận và cập nhật màn chơi |
-| 170 | GameViewModel ↺ | saveResultAndFinalize() | Self Message | Chốt kết quả ván ở tầng màn chơi: tính điểm ván (thắng 1, hòa 0,5, thua 0), đóng gói GameRecord, nhờ ClientController lưu, tạo dữ liệu cho bảng kết quả |
-| 171 | GameViewModel → GameRecord | gọi | Call Message | Đưa dữ liệu sang lớp GameRecord để đóng gói |
-| 172 | GameRecord ↺ | GameRecord() (syncStatus = SYNCED) | Self Message | Đóng gói ván vừa xong thành một bản ghi lịch sử (syncStatus = SYNCED) |
-| 173 | GameRecord → GameViewModel | trả về | Reply Message | Trả đối tượng GameRecord vừa đóng gói về GameViewModel |
-| 174 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController lưu ván vừa xong vào máy và cập nhật điểm của người chơi |
-| 175 | ClientController ↺ | saveGameResult() | Self Message | Ghi GameRecord vào tblGameRecord, tính điểm mới, ghi lại tblPlayer, trả Player đã cập nhật (chỉ lo phần lưu trữ trên máy) |
-| 176 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao ghi ván vừa xong vào bảng tblGameRecord |
-| 177 | GameRecordDao ↺ | insertRecord() | Self Message | Ghi ván vừa xong vào bảng tblGameRecord |
-| 178 | GameRecordDao ↺ | getRecordsForPlayer() | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 179 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của insertRecord(), getRecordsForPlayer() về ClientController |
-| 180 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc dòng người chơi theo id trong tblPlayer |
-| 181 | PlayerDao ↺ | getPlayerById() | Self Message | Đọc dòng người chơi theo id trong tblPlayer |
-| 182 | PlayerDao ↺ | updatePlayer() | Self Message | Ghi lại điểm mới của người chơi vào tblPlayer |
-| 183 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getPlayerById(), updatePlayer() về ClientController |
-| 184 | ClientController → GameViewModel | trả về | Reply Message | Trả kết quả của saveGameResult() về GameViewModel |
-| 185 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController cập nhật điểm mới của mình trong danh sách người chơi đang giữ |
-| 186 | ClientController ↺ | updateSelfScore() | Self Message | Cập nhật điểm mới của mình trong danh sách người chơi đang giữ |
-| 187 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của saveResultAndFinalize() về GameFragment |
-| 188 | GameFragment ↺ | showResultSheet() | Self Message | Mở bảng kết quả của ván |
-| 189 | GameFragment → ResultBottomSheetFragment | gọi | Call Message | Mở bảng kết quả |
-| 190 | ResultBottomSheetFragment → Player (actor) | hiển thị | Reply Message | Hiện bảng kết quả: thắng / hòa / thua, từ bí mật, điểm, số lượt, thời gian |
-| 191 | Player (actor) → ResultBottomSheetFragment | click VỀ MENU (btnBackMenu) | Call Message | Người chơi rời bảng kết quả, quay lại màn trước |
-| 192 | ResultBottomSheetFragment → GameViewModel | gọi | Call Message | Nhờ GameViewModel rời trận khi người chơi bấm VỀ MENU |
-| 193 | GameViewModel ↺ | leaveMatch() | Self Message | Rời trận khi người chơi bấm VỀ MENU |
-| 194 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi gói báo rời trận lên server |
-| 195 | ClientController ↺ | leaveMatch() | Self Message | Gửi gói báo rời trận lên server |
-| 196 | ClientController → ServerController | gọi (LEAVE_MATCH) | Send Message (TCP) | Báo server mình rời trận |
-| 197 | ServerController ↺ | leaveMatch() | Self Message | Xử lý người chơi rời trận đã kết thúc |
-| 198 | ServerController ↺ | setPlayerStatus() (idle) | Self Message | Đặt người vừa rời trận về idle |
-| 199 | ServerController → PlayerSession | gọi (đặt lại idle) | Call Message | Đổi trạng thái trong phiên online có sẵn của người chơi về idle |
-| 200 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 201 | ResultBottomSheetFragment → MainActivity | gọi (quay lại màn trước khi vào trận) | Call Message | Nhờ MainActivity quay lại màn trước khi vào trận |
-| 202 | MainActivity → ClientController | gọi | Call Message | Nhờ ClientController báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
-| 203 | ClientController ↺ | setPlayerStatus() | Self Message | Báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
-| 204 | ClientController → ServerController | gọi (SET_PLAYER_STATUS = idle) | Send Message (TCP) | Báo server trạng thái mới của người chơi: idle |
-| 205 | ServerController ↺ | handleSetPlayerStatus() | Self Message | Nhận gói báo trạng thái idle của máy Player |
-| 206 | ServerController ↺ | setPlayerStatus() | Self Message | Ghi trạng thái idle cho người chơi |
-| 207 | ServerController → PlayerSession | gọi (status = idle) | Call Message | Đổi trạng thái trong phiên online có sẵn sang idle |
-| 208 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 209 | MainActivity → PvPLobbyFragment | gọi | Call Message | Mở sảnh đối kháng |
-| 210 | PvPLobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy sảnh đối kháng: số người online, thống kê PvP, danh sách người chơi, lịch sử |
+| 138 | ServerController ↺ | finishMatch() | Self Message | Kết thúc trận: ghi lịch sử, cộng điểm, báo kết quả cho hai máy |
+| 139 | ServerController → MatchSession | gọi | Call Message | Nhờ đối tượng MatchSession xác định kết quả trận: ai thắng hay hòa |
+| 140 | MatchSession ↺ | determineResult() | Self Message | Xác định kết quả trận: ai thắng hay hòa |
+| 141 | MatchSession → ServerController | trả về | Reply Message | Trả kết quả của determineResult() về ServerController |
+| 142 | ServerController ↺ | cancelPlayerTimer() (cả hai người) | Self Message | Tắt đồng hồ lượt của cả hai người vì trận đã kết thúc |
+| 143 | ServerController ↺ | setPlayerStatus() (vẫn busy khi xem kết quả) | Self Message | Giữ busy cho người đang xem bảng kết quả (người đã rời trận thì về idle) |
+| 144 | ServerController → PlayerSession | gọi | Call Message | Ghi trạng thái vào phiên online có sẵn của từng người |
+| 145 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 146 | ServerController → MatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp MatchRecord để đóng gói |
+| 147 | MatchRecord ↺ | MatchRecord() (2 bản ghi, mỗi người một) | Self Message | Đóng gói kết quả trận thành bản ghi lịch sử (2 bản ghi, mỗi người một) |
+| 148 | MatchRecord → ServerController | trả về | Reply Message | Trả đối tượng MatchRecord vừa đóng gói về ServerController |
+| 149 | ServerController → MatchHistoryDAO | gọi | Call Message | Nhờ MatchHistoryDAO ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
+| 150 | MatchHistoryDAO ↺ | recordMatch() | Self Message | Ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
+| 151 | MatchHistoryDAO → ServerController | trả về | Reply Message | Trả kết quả của recordMatch() về ServerController |
+| 152 | ServerController → PlayerDAO | gọi | Call Message | Nhờ PlayerDAO cộng điểm PvP trong tblPlayer (thắng 1, hòa 0,5) |
+| 153 | PlayerDAO ↺ | addPvpScore() (người thắng; hòa thì cả hai) | Self Message | Cộng điểm PvP trong tblPlayer (thắng 1, hòa 0,5) (người thắng; hòa thì cả hai) |
+| 154 | PlayerDAO → ServerController | trả về | Reply Message | Trả kết quả của addPvpScore() về ServerController |
+| 155 | ServerController ↺ | updatePlayerScores() | Self Message | Cập nhật điểm mới vào phiên online của người chơi |
+| 156 | ServerController → PlayerSession | gọi | Call Message | Ghi điểm mới vào phiên online có sẵn trong bộ nhớ (`pvpScore`, `pveScore`, `totalScore`) |
+| 157 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 158 | ServerController → ClientController | trả về (MATCH_END) | Send Message (TCP) | Server báo trận kết thúc: người thắng, từ bí mật, điểm mới |
+| 159 | ClientController → GameViewModel | trả về | Reply Message | Chuyển dữ liệu của gói MATCH_END về GameViewModel |
+| 160 | GameViewModel ↺ | handlePvpMessage() | Self Message | Xử lý gói tin của trận và cập nhật màn chơi |
+| 161 | GameViewModel ↺ | saveResultAndFinalize() | Self Message | Chốt kết quả ván ở tầng màn chơi: tính điểm ván; trận PvP đã được server lưu nên máy không lưu gì |
+| 162 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController cập nhật điểm và lịch sử theo kết quả server vừa gửi |
+| 163 | ClientController ↺ | updateSelfScore() | Self Message | Ghi tổng điểm mới (yourTotalScore của MATCH_END) vào người chơi đang đăng nhập trong bộ nhớ |
+| 164 | ClientController ↺ | fetchHistory() | Self Message | Gửi yêu cầu lấy lại lịch sử đấu, vì trận vừa chơi đã được server lưu |
+| 165 | ClientController → ServerController | gọi (HISTORY_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu lịch sử đấu của mình |
+| 166 | ClientController → GameViewModel | trả về | Reply Message | Trả kết quả của updateSelfScore(), fetchHistory() về GameViewModel |
+| 167 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của saveResultAndFinalize() về GameFragment |
+| 168 | GameFragment ↺ | showResultSheet() | Self Message | Mở bảng kết quả của ván |
+| 169 | GameFragment → ResultBottomSheetFragment | gọi | Call Message | Mở bảng kết quả |
+| 170 | ResultBottomSheetFragment → Player (actor) | hiển thị | Reply Message | Hiện bảng kết quả: thắng / hòa / thua, từ bí mật, điểm, số lượt, thời gian |
+| 171 | Player (actor) → ResultBottomSheetFragment | click VỀ MENU (btnBackMenu) | Call Message | Người chơi rời bảng kết quả, quay lại màn trước |
+| 172 | ResultBottomSheetFragment → GameViewModel | gọi | Call Message | Nhờ GameViewModel rời trận khi người chơi bấm VỀ MENU |
+| 173 | GameViewModel ↺ | leaveMatch() | Self Message | Rời trận khi người chơi bấm VỀ MENU |
+| 174 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi gói báo rời trận lên server |
+| 175 | ClientController ↺ | leaveMatch() | Self Message | Gửi gói báo rời trận lên server |
+| 176 | ClientController → ServerController | gọi (LEAVE_MATCH) | Send Message (TCP) | Báo server mình rời trận |
+| 177 | ServerController ↺ | leaveMatch() | Self Message | Xử lý người chơi rời trận đã kết thúc |
+| 178 | ServerController ↺ | setPlayerStatus() (idle) | Self Message | Đặt người vừa rời trận về idle |
+| 179 | ServerController → PlayerSession | gọi (đặt lại idle) | Call Message | Đổi trạng thái trong phiên online có sẵn của người chơi về idle |
+| 180 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 181 | ResultBottomSheetFragment → MainActivity | gọi (quay lại màn trước khi vào trận) | Call Message | Nhờ MainActivity quay lại màn trước khi vào trận |
+| 182 | MainActivity → ClientController | gọi | Call Message | Nhờ ClientController báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
+| 183 | ClientController ↺ | setPlayerStatus() | Self Message | Báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
+| 184 | ClientController → ServerController | gọi (SET_PLAYER_STATUS = idle) | Send Message (TCP) | Báo server trạng thái mới của người chơi: idle |
+| 185 | ServerController ↺ | handleSetPlayerStatus() | Self Message | Nhận gói báo trạng thái idle của máy Player |
+| 186 | ServerController ↺ | setPlayerStatus() | Self Message | Ghi trạng thái idle cho người chơi |
+| 187 | ServerController → PlayerSession | gọi (status = idle) | Call Message | Đổi trạng thái trong phiên online có sẵn sang idle |
+| 188 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 189 | MainActivity → PvPLobbyFragment | gọi | Call Message | Mở sảnh đối kháng |
+| 190 | PvPLobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy sảnh đối kháng: số người online, thống kê PvP, danh sách người chơi, lịch sử |
 
-**alt** tại bước 68: *[Từ chối]* Opponent click Từ chối (btnInviteReject) → IncomingInviteDialog ↺ answer() → gọi ClientController ↺ rejectInvite() → gọi ServerController (RESPOND_INVITE) → ServerController ↺ respondInvite() → trả về ClientController (INVITE_RESULT, tới máy Player) ↺ handleIncomingMessage() → PvPLobbyViewModel → PvPLobbyFragment hiển thị "Đối thủ đã từ chối lời mời."
+**alt** tại bước 59: *[Từ chối]* Opponent click Từ chối (btnInviteReject) → IncomingInviteDialog ↺ answer() → gọi ClientController ↺ rejectInvite() → gọi ServerController (RESPOND_INVITE) → ServerController ↺ respondInvite() → trả về ClientController (INVITE_RESULT, tới máy Player) ↺ handleIncomingMessage() → PvPLobbyViewModel → PvPLobbyFragment hiển thị "Đối thủ đã từ chối lời mời."
 
 *Ghi chú (đúng như code chạy):*
-- *Bước 50, 72, 113, 196 (và mọi mũi tên ClientController → ServerController): gửi gói tin qua TCP là **gửi bất đồng bộ**. `sendToServer()` ghi gói lên socket rồi trả về ngay, không chờ server trả lời. Vì vậy sau bước 50, client đi tiếp ở bước 51–53 (hiện dải chờ), còn server xử lý song song từ bước 54. Trên Visual Paradigm vẽ các mũi tên này là **Asynchronous Message** (đầu mũi tên mở), không có mũi tên trả về trực tiếp; câu trả lời của server là một gói tin riêng đi ngược lại (ví dụ RECEIVE_INVITE, GAME_START).*
-- *Bước 47: `sendInvite()` kiểm tra lại trạng thái của Opponent trong danh sách online mới nhất. Nếu Opponent đã bận hoặc offline (đổi trong lúc hộp thoại còn mở) thì hàm trả về lý do (`target_busy` / `target_offline`), không gửi gói (bỏ bước 48–53), và sảnh hiện thông báo tương ứng (ngoại lệ 4a của S2). Khi gửi được, hàm trả về rỗng (`null`) và sảnh mới hiện "Đã gửi lời mời tới {tên}...".*
-- *Bước 18: `connectSession()` còn gửi `HISTORY_REQUEST` để hiện lịch sử PvP (không thuộc chức năng cá nhân, không vẽ) và gửi lại các ván PvE chưa đồng bộ; không vẽ lại ở đây.*
-- *Bước 92: mỗi lần chuyển màn, MainActivity báo trạng thái cho server (màn chơi → busy, các màn khác → idle); `setPlayerStatus()` chỉ gửi khi trạng thái đổi, nên lúc mở sảnh (đang idle) không có gói nào.*
-- *Bước 104: `initPvpGame()` còn chạy nền `getSessionPlayer()` (đọc Room giống bước 6–15) và `listenToPvpNetworkMessages()` để GameViewModel nghe các gói của trận qua `ClientController.incomingMessages` (vì vậy các mũi tên gói trận đi từ ClientController tới GameViewModel).*
-- *Bước 209: khi sảnh hiện lại, `PvPLobbyFragment.onResume()` gọi lại `loadData()` (như bước 3–39).*
-- *`GAME_START` (bước 87) và `MATCH_END` (bước 167) được gửi riêng cho từng máy (`sendGameStart()`, `sendMatchEnd()` gọi hai lần); vẽ gộp thành một mũi tên ghi "gửi cho cả hai máy".*
-- *Bước 174–187: việc lưu chạy nền (coroutine); bảng kết quả hiện ngay khi có `gameResult`, không chờ lưu xong.*
-- *Thông điệp 122, 144, 149 là thao tác trên entity có trong code (`guesses.add`, `shouldFinish()`, `determineResult()`).*
+- *Bước 41, 63, 104, 176 (và mọi mũi tên ClientController → ServerController): gửi gói tin qua TCP là **gửi bất đồng bộ**. `sendToServer()` ghi gói lên socket rồi trả về ngay, không chờ server trả lời. Vì vậy sau bước 41, client đi tiếp ở bước 42–44 (hiện dải chờ), còn server xử lý song song từ bước 45. Trên Visual Paradigm vẽ các mũi tên này là **Asynchronous Message** (đầu mũi tên mở), không có mũi tên trả về trực tiếp; câu trả lời của server là một gói tin riêng đi ngược lại (ví dụ RECEIVE_INVITE, GAME_START).*
+- *Bước 38: `sendInvite()` kiểm tra lại trạng thái của Opponent trong danh sách online mới nhất. Nếu Opponent đã bận hoặc offline (đổi trong lúc hộp thoại còn mở) thì hàm trả về lý do (`target_busy` / `target_offline`), không gửi gói (bỏ bước 39–44), và sảnh hiện thông báo tương ứng (ngoại lệ 4a của S2). Khi gửi được, hàm trả về rỗng (`null`) và sảnh mới hiện "Đã gửi lời mời tới {tên}...".*
+- *Bước 9: `connectSession()` còn gửi `HISTORY_REQUEST` để hiện lịch sử PvP (không thuộc chức năng cá nhân nên không vẽ).*
+- *Bước 83: mỗi lần chuyển màn, MainActivity báo trạng thái cho server (màn chơi → busy, các màn khác → idle); `setPlayerStatus()` chỉ gửi khi trạng thái đổi, nên lúc mở sảnh (đang idle) không có gói nào.*
+- *Bước 95: `initPvpGame()` còn chạy nền `getSessionPlayer()` (lấy người chơi trong bộ nhớ như bước 6) và `listenToPvpNetworkMessages()` để GameViewModel nghe các gói của trận qua `ClientController.incomingMessages` (vì vậy các mũi tên gói trận đi từ ClientController tới GameViewModel).*
+- *Bước 189: khi sảnh hiện lại, `PvPLobbyFragment.onResume()` gọi lại `loadData()` (như bước 3–30).*
+- *`GAME_START` (bước 78) và `MATCH_END` (bước 158) được gửi riêng cho từng máy (`sendGameStart()`, `sendMatchEnd()` gọi hai lần); vẽ gộp thành một mũi tên ghi "gửi cho cả hai máy".*
+- *Trận PvP do server lưu và cộng điểm (`recordMatch()`, `addPvpScore()`); máy không lưu gì. Sau `fetchHistory()`, server trả `HISTORY_RESPONSE` và `ClientController` cập nhật lịch sử trong bộ nhớ; xem lịch sử không thuộc chức năng cá nhân nên không vẽ tiếp.*
+- *Thông điệp 113, 135, 140 là thao tác trên entity có trong code (`guesses.add`, `shouldFinish()`, `determineResult()`).*
 
 *Các việc chạy nền của server **không vẽ thành mũi tên** (đúng như code, lược bỏ cho gọn theo giáo trình mục 4.3.2):*
-- *`broadcastOnlinePlayersUpdate()`: gửi `ONLINE_PLAYERS_UPDATE` (danh sách người chơi và trạng thái) cho **mọi máy đang online** để người khác ở sảnh thấy Player, Opponent chuyển sang "Đang bận" / rảnh lại. Gọi ở 5 chỗ: trong `respondInvite()` sau bước 74, trong `handleSetPlayerStatus()` (busy và idle), cuối `finishMatch()`, trong `leaveMatch()`. Không vẽ vì gói này đi tới người chơi khác, không phải hai actor của kịch bản.*
-- *`cleanUpAllInvitesForPlayers()` (trong `respondInvite()` sau bước 74) và `cleanUpAllInvitesForPlayer()` (trong `handleSetPlayerStatus()` khi busy): hủy các lời mời khác đang chờ có dính tới hai người, báo "Đối thủ đang bận" cho người mời thứ ba.*
+- *`broadcastOnlinePlayersUpdate()`: gửi `ONLINE_PLAYERS_UPDATE` (danh sách người chơi và trạng thái) cho **mọi máy đang online** để người khác ở sảnh thấy Player, Opponent chuyển sang "Đang bận" / rảnh lại. Gọi ở 5 chỗ: trong `respondInvite()` sau bước 65, trong `handleSetPlayerStatus()` (busy và idle), cuối `finishMatch()`, trong `leaveMatch()`. Không vẽ vì gói này đi tới người chơi khác, không phải hai actor của kịch bản.*
+- *`cleanUpAllInvitesForPlayers()` (trong `respondInvite()` sau bước 65) và `cleanUpAllInvitesForPlayer()` (trong `handleSetPlayerStatus()` khi busy): hủy các lời mời khác đang chờ có dính tới hai người, báo "Đối thủ đang bận" cho người mời thứ ba.*
 - *`markPlayerLeftFinishedMatches()` (trong `handleSetPlayerStatus()` khi idle): đánh dấu người chơi đã rời trận đã kết thúc.*
 - *`scheduleFinishedMatchRelease()` (cuối `finishMatch()`): hẹn 60 giây, nếu người chơi vẫn đứng ở bảng kết quả thì tự trả về idle.*
-- *Trong `finishMatch()`, các hàm phụ `matchDuration()`, `pvpRecord()`, `persistRecord()`, `applyPvpScore()` tính thời gian, tạo bản ghi và gọi `recordMatch()` / `addPvpScore()` / `updatePlayerScores()`; đã vẽ gộp vào các bước đóng gói `ServerMatchRecord`, `recordMatch()`, `addPvpScore()`, `updatePlayerScores()`.*
+- *Trong `finishMatch()`, các hàm phụ `matchDuration()`, `pvpRecord()`, `persistRecord()`, `applyPvpScore()` tính thời gian, tạo bản ghi và gọi `recordMatch()` / `addPvpScore()` / `updatePlayerScores()`; đã vẽ gộp vào các bước đóng gói `MatchRecord`, `recordMatch()`, `addPvpScore()`, `updatePlayerScores()`.*
 - *`handleGuessTimeout()`: chạy khi đồng hồ server hết 30 giây mà người chơi chưa đoán (ngoại lệ 8c), không thuộc luồng chính.*
 
 ---
@@ -1596,27 +1390,26 @@ Enum `MatchStatus` chỉ hiện ở kiểu thuộc tính `status : MatchStatus`,
 | 2–3 | Chọn độ khó, nút Bắt đầu, lịch sử PvE | `PvELobbyFragment` |
 | 4–6 | Màn chơi (bảng của bot, bảng của mình) | `GameFragment` |
 | 7–8 | Bảng kết quả | `ResultBottomSheetFragment` |
-| Ngoại lệ 6a | Hỏi "Thoát ván đấu?" | `ExitBottomSheetFragment` |
 | 4, 8 | Khung chứa mọi màn: chuyển màn và báo trạng thái rảnh/bận cho server | `MainActivity` |
 
-Không vẽ: `PvPLobbyFragment` và các hộp thoại mời (UC-03), `LoginFragment`.
+Không vẽ: `ExitBottomSheetFragment` (chỉ có ở ngoại lệ 6a, biểu đồ tuần tự chỉ vẽ kịch bản chính), `PvPLobbyFragment` và các hộp thoại mời (UC-03), `LoginFragment`.
 
 **Bước 2 – Lớp giao diện.** Thuộc tính lấy từ id trong layout: 3 nút độ khó kiểu `Select`, nút Bắt đầu kiểu `submit`, lịch sử kiểu `Table`. Thuộc tính ẩn: `resultData : GameResultData`.
 
 **Bước 3 – DAO và lớp điều khiển.**
-- Lớp điều khiển: `PvELobbyViewModel` (giữ độ khó, tải lịch sử), `GameViewModel` (điều khiển ván và lượt của bot), `ClientController` (lấy bot theo độ khó, lưu ván vào máy, gửi kết quả lên server), `ServerController` (nhận kết quả, cập nhật điểm của phiên online) ở server.
+- Lớp điều khiển: `PvELobbyViewModel` (giữ độ khó, tải lịch sử), `GameViewModel` (điều khiển ván và lượt của bot), `ClientController` (lấy bot theo độ khó, gửi kết quả lên server), `ServerController` (nhận kết quả, lưu lịch sử, cộng điểm PvE, cập nhật điểm của phiên online) ở server.
 - DAO:
   - Chọn từ, kiểm tra, chấm từ, bot chọn từ → `WordleDictionary`.
-  - Lưu ván vào máy, đánh dấu đã đồng bộ → `GameRecordDao`, `PlayerDao`.
-  - Ghi lịch sử và cộng điểm PvE trên server → `MatchHistoryRepository`, `PlayerRepository`.
+  - Client không có DAO: kết quả ván được gửi lên server (`ClientController.sendGameResult`), server lưu (`MatchHistoryDAO.recordMatch`) và cộng điểm (`PlayerDAO.recordPveResult`).
+  - Ghi lịch sử và cộng điểm PvE trên server → `MatchHistoryDAO`, `PlayerDAO`.
 - Không vẽ: `ServerWordleDictionary` (ván PvE được chấm ngay trên máy, server chỉ nhận kết quả), `TcpSocketClient` (gộp vào đường TCP). Chỉ ghi các phương thức của `ClientController` / `ServerController` mà UC-04 dùng.
 
-**Bước 4 – Lớp thực thể liên quan.** `BotPlayer` và lớp cha `GameOpponent` (đối thủ), `GameRecord`, `Player` (ván lưu trên máy), `ServerMatchRecord`, `ServerPlayerEntity`, `PlayerSession` (server). Quan hệ giữ nguyên như mục A3. Không có các lớp của trận PvP (`MatchSession`, `PlayerMatchState`, `PendingInvitation`).
+**Bước 4 – Lớp thực thể liên quan.** `BotPlayer` và lớp cha `GameOpponent` (đối thủ), `Player`, `MatchRecord` (dùng chung), `PlayerSession` (server). Quan hệ giữ nguyên như mục A3. Không có các lớp của trận PvP (`MatchSession`, `PlayerMatchState`, `PendingInvitation`).
 
 **Thiết kế động.**
-- Vẽ **một** biểu đồ tuần tự cho cả chức năng: chọn độ khó → chơi (loop) → kết thúc, lưu và gửi kết quả.
-- Lượt của bot là một vòng lặp riêng, ghi thành chú thích ngay sau loop của người chơi để biểu đồ không quá dài.
-- Lược bỏ: đồng bộ các ván `PENDING` khi kết nối lại (`syncPendingPveMatches`), vì đó là ngoại lệ 7a của S3; luồng giống bước gửi kết quả ở cuối biểu đồ.
+- Vẽ **một** biểu đồ tuần tự cho cả chức năng: chọn độ khó → chơi (loop người chơi và loop bot) → kết thúc và gửi kết quả lên server.
+- Lượt của bot là một vòng lặp riêng chạy song song với lượt của người chơi: vẽ thành loop thứ hai, đặt cùng loop của người chơi trong một khung `par`.
+- Máy không lưu ván: mất kết nối thì kết quả không được lưu (ngoại lệ 7a của S3), không có bước gửi lại.
 
 ### D1. Giao diện
 
@@ -1626,11 +1419,10 @@ Không vẽ: `PvPLobbyFragment` và các hộp thoại mời (UC-03), `LoginFrag
 | **PvELobbyFragment** (View) – `fragment_pve_lobby.xml` | Tiêu đề "PvE — Chơi với Bot", "30 giây/lượt · 6 lượt tối đa". Chọn độ khó: Dễ / Trung bình / Khó. Mô tả độ khó. Nút **BẮT ĐẦU PvE**. Ô thống kê: Ván PvE · Thắng · Tốt nhất. Lịch sử PvE |
 | **GameFragment** (View) | Đầu màn: "PvE", "vs Bot - Khó", đồng hồ "30s", nút X. Bảng của bot, bảng của bạn, dòng báo lỗi (ví dụ "Từ không hợp lệ!"), bàn phím |
 | **ResultBottomSheetFragment** (View) | "CHIẾN THẮNG!" / "HÒA!" / "THUA!", "Từ bí mật: …", Điểm · Lượt · Thời gian. Nút TÁI ĐẤU (chơi ván mới với cùng bot), **VỀ MENU** |
-| **ExitBottomSheetFragment** (View) – `bottom_sheet_exit.xml` | "Thoát ván đấu?", "Bạn sẽ bị tính thua (0 điểm).". Nút TIẾP TỤC CHƠI, BỎ CUỘC (ngoại lệ 6a của S3) |
 
 ### D2. Biểu đồ lớp thiết kế
 
-> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_pve_lobby.xml` – PvELobbyFragment · `activity_main.xml` – MainActivity · `fragment_game.xml` – GameFragment · `bottom_sheet_result.xml` – ResultBottomSheetFragment · `bottom_sheet_exit.xml` – ExitBottomSheetFragment. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
+> **Lớp XML layout (vẽ phía trên các lớp View, nối Association):** `fragment_menu.xml` – MenuFragment · `fragment_pve_lobby.xml` – PvELobbyFragment · `activity_main.xml` – MainActivity · `fragment_game.xml` – GameFragment · `bottom_sheet_result.xml` – ResultBottomSheetFragment. Thuộc tính lấy ở mục [Lớp XML layout](#lớp-xml-layout-file-giao-diện-nối-với-lớp-view).
 
 #### Package `client` (ứng dụng Android)
 
@@ -1683,13 +1475,6 @@ btnBackMenu : submit
 resultData : GameResultData
 ```
 
-**ExitBottomSheetFragment (View)**
-```
-tvExitSubtitle : Label
-btnContinueGame : submit
-btnConfirmForfeit : submit
-```
-
 **Control (điều khiển)**
 
 **PvELobbyViewModel (Control)**
@@ -1715,9 +1500,8 @@ skipTurn()
 startTurnTimer()
 startBotLoop()
 checkResolution()
-determineWinner(myG : Int, myT : Double, oppG : Int, oppT : Double) : String
+determineWinner(myG : Int, oppG : Int) : String
 saveResultAndFinalize(winner : String, myG : Int, myT : Double, oppG : Int, oppT : Double, serverTotalScore : Double)
-handleForfeit()
 getBotDelayMs(skill : SkillLevel) : Long
 ```
 
@@ -1730,22 +1514,13 @@ Phương thức:
 getBotForSkill(skill : SkillLevel) : BotPlayer
 getDifficultyForBot(username : String) : SkillLevel
 setPlayerStatus(status : String)
-saveGameResult(player : Player, record : GameRecord, authoritativeTotalScore : Double) : Player
-sendPveMatchResult(result : String, guesses : Int, timeSeconds : Double, opponentId : String, opponentUsername : String, opponentGuesses : Int, secretWord : String, matchId : String)
-syncPendingPveMatches()
+sendGameResult(mode : String, result : String, guesses : Int, timeSeconds : Double, opponentId : String, opponentUsername : String, opponentGuesses : Int, secretWord : String, matchId : String) : Boolean
 handleIncomingMessage(msg : Message)
+setSelfScores(pvpScore : Double, pveScore : Double, totalScore : Double)
+fetchHistory()
 ```
 
 **DAO (truy cập dữ liệu)**
-
-**DAO (DAO – lớp cha của các DAO Room, `data/local/DAO.kt`)**
-```
-con : RoomDatabase
-```
-Phương thức:
-```
-DAO(con : RoomDatabase)
-```
 
 **WordleDictionary (DAO – kho từ phía client, `object`)**
 ```
@@ -1757,19 +1532,6 @@ getRandomWord() : String
 isValidWord(word : String) : Boolean
 checkGuess(guess : String, secret : String) : List<TileStatus>
 botPickWord(previousGuesses : List<GuessResult>, allWords : List<String>, skill : SkillLevel) : String
-```
-
-**GameRecordDao (DAO – Room)**
-```
-insertRecord(record : GameRecord)
-getRecordsForPlayer(playerId : String) : List<GameRecord>
-markRecordSynced(id : String, matchPattern : String)
-```
-
-**PlayerDao (DAO – Room)**
-```
-updatePlayer(player : PlayerEntity)
-getPlayerById(id : String) : PlayerEntity
 ```
 
 **Lớp phụ trợ (không phải entity; vẽ như lớp thường)**
@@ -1787,18 +1549,7 @@ score : Double
 secretWord : String
 ```
 
-**PlayerEntity** — `data/local/PlayerEntity.kt` (bảng Room `tblPlayer`)
-```
-id : String
-username : String
-passwordHash : String
-totalScore : Double
-pvpScore : Double
-pveScore : Double
-isScoreSynced : Boolean
-```
-
-**Entity (client):** BotPlayer · GameOpponent · GameRecord · Player
+**Entity (dùng chung, module `:shared` – vẽ trong package `shared`):** BotPlayer · GameOpponent · Player · MatchRecord
 
 #### Package `server`
 
@@ -1823,59 +1574,45 @@ Phương thức:
 DAO()
 ```
 
-**MatchHistoryRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedMatchHistoryRepository`)**
+**MatchHistoryDAO (DAO – kế thừa `DAO`, truy vấn bảng `tblMatchHistory`)**
 ```
-recordMatch(record : ServerMatchRecord) : Boolean
-```
-
-**ExposedMatchHistoryRepository (DAO – kế thừa `DAO`, cài đặt `MatchHistoryRepository`)**
-Phương thức:
-```
-ExposedMatchHistoryRepository()
-```
-*(Các hàm của `MatchHistoryRepository` được cài đặt ở đây, không ghi lại; xem đường kế thừa.)*
-
-**PlayerRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedPlayerRepository`)**
-```
-recordPveResult(playerId : String, result : String) : ServerPlayerEntity
+MatchHistoryDAO()
+recordMatch(record : MatchRecord) : Boolean
 ```
 
-**ExposedPlayerRepository (DAO – kế thừa `DAO`, cài đặt `PlayerRepository`)**
-Phương thức:
+**PlayerDAO (DAO – kế thừa `DAO`, truy vấn bảng `tblPlayer`)**
 ```
-ExposedPlayerRepository()
+PlayerDAO()
+recordPveResult(playerId : String, result : String) : Player
 ```
-*(Các hàm của `PlayerRepository` được cài đặt ở đây, không ghi lại; xem đường kế thừa.)*
 
-**Entity (server):** ServerMatchRecord · ServerPlayerEntity · PlayerSession
+**Entity (server):** PlayerSession
 
 Các enum `SkillLevel`, `TileStatus`, `GameType` chỉ hiện ở kiểu của thuộc tính/tham số, không nối (xem mục A2)
 
-> **Kế thừa (generalization, nét liền, tam giác rỗng ở lớp cha).** Có hai lớp cùng tên `DAO`, mỗi package một lớp; ghi `client::DAO`, `server::DAO` (cách ghi tên lớp kèm package của UML) để phân biệt:
-> - Package `client`: `PlayerDao —▷ client::DAO`, `GameRecordDao —▷ client::DAO`.
-> - Package `server`: `ExposedPlayerRepository —▷ server::DAO`, `ExposedMatchHistoryRepository —▷ server::DAO`; `ExposedPlayerRepository —▷ PlayerRepository`, `ExposedMatchHistoryRepository —▷ MatchHistoryRepository` (trong code là Kotlin interface; vẽ thành generalization như quy ước giáo trình).
+> **Kế thừa (generalization, nét liền, tam giác rỗng ở lớp cha).** Chỉ server có lớp `DAO` (client không có CSDL); trong phần chữ ghi `server::DAO` cho rõ package:
+> - Package `server`: `PlayerDAO —▷ server::DAO`, `MatchHistoryDAO —▷ server::DAO`, giống `KihocDAO —▷ DAO` của giáo trình.
 >
-> Trên Visual Paradigm, mỗi lớp `DAO` nằm trong package của nó nên trên hình chỉ cần ghi tên `DAO`; mũi tên kế thừa không bao giờ đi qua ranh giới hai package. Lớp `DAO` giữ kết nối `con` giống lớp `DAO` có `con : Connection` của giáo trình: server lấy kết nối do `DatabaseFactory.init()` mở, client nhận `AppDatabase` từ Room. `ServerController` chỉ gọi interface (`PlayerRepository`, `MatchHistoryRepository`), nên đường nối Control – DAO và lifeline trong biểu đồ tuần tự dùng tên interface; lớp `Exposed…` là phần cài đặt thật, có cùng các phương thức.
+> Lớp `DAO` giữ kết nối `con` giống lớp `DAO` có `con : Connection` của giáo trình: kết nối do `DatabaseFactory.init()` mở.
 
 **Đường nối**
 
 | Nhóm | Các cặp |
 |---|---|
-| DAO – DAO (kế thừa, client) | `PlayerDao` —▷ `client::DAO` · `GameRecordDao` —▷ `client::DAO` |
-| DAO – DAO (kế thừa, server) | `ExposedPlayerRepository` —▷ `server::DAO` · `ExposedMatchHistoryRepository` —▷ `server::DAO` · `ExposedPlayerRepository` —▷ `PlayerRepository` · `ExposedMatchHistoryRepository` —▷ `MatchHistoryRepository` |
-| View – View | MenuFragment – PvELobbyFragment · PvELobbyFragment – MainActivity · MainActivity – GameFragment · GameFragment – ResultBottomSheetFragment · GameFragment – ExitBottomSheetFragment · ResultBottomSheetFragment – MainActivity · MainActivity – PvELobbyFragment |
+| DAO – DAO (kế thừa, server) | `PlayerDAO` —▷ `server::DAO` · `MatchHistoryDAO` —▷ `server::DAO` |
+| View – View | MenuFragment – PvELobbyFragment · PvELobbyFragment – MainActivity · MainActivity – GameFragment · GameFragment – ResultBottomSheetFragment · ResultBottomSheetFragment – MainActivity · MainActivity – PvELobbyFragment |
 | View – Control | PvELobbyFragment – PvELobbyViewModel · PvELobbyFragment – ClientController (lấy bot theo độ khó) · GameFragment – GameViewModel · ResultBottomSheetFragment – GameViewModel · MainActivity – ClientController |
-| Control – DAO | GameViewModel – WordleDictionary · ClientController – GameRecordDao · ClientController – PlayerDao · ServerController – MatchHistoryRepository · ServerController – PlayerRepository |
+| Control – DAO | GameViewModel – WordleDictionary · ServerController – MatchHistoryDAO · ServerController – PlayerDAO |
 | Control – Control | PvELobbyViewModel – ClientController · GameViewModel – ClientController · ClientController – ServerController (TCP) |
-| DAO – Entity | GameRecordDao – GameRecord · PlayerDao – PlayerEntity · WordleDictionary – GuessResult · MatchHistoryRepository – ServerMatchRecord · PlayerRepository – ServerPlayerEntity |
-| Control/View – Entity | GameFragment – BotPlayer · ClientController – BotPlayer · ClientController – Player · GameViewModel – BotPlayer · GameViewModel – GuessResult · GameViewModel – GameRecord · GameViewModel – GameResultData · ServerController – ServerMatchRecord · ServerController – PlayerSession · ResultBottomSheetFragment – GameResultData |
-| Entity – Entity | ServerMatchRecord ◇— ServerPlayerEntity (playerId) · PlayerSession ◇— ServerPlayerEntity (player) · ServerMatchRecord ◇— BotPlayer (opponentId) · Player ◇— GameRecord (gameHistory) · GameRecord ◇— GameOpponent (opponent) · BotPlayer —▷ GameOpponent |
+| DAO – Entity | WordleDictionary – GuessResult · MatchHistoryDAO – MatchRecord · PlayerDAO – Player |
+| Control/View – Entity | GameFragment – BotPlayer · ClientController – BotPlayer · ClientController – Player · GameViewModel – BotPlayer · GameViewModel – GuessResult · GameViewModel – GameResultData · ServerController – MatchRecord · ServerController – PlayerSession · ResultBottomSheetFragment – GameResultData |
+| Entity – Entity | MatchRecord ◇— Player (playerId) · PlayerSession ◇— Player (player) · MatchRecord ◇— BotPlayer (opponentId) · BotPlayer —▷ GameOpponent |
 
 > Mũi tên server ↔ client (`PVE_MATCH_RESULT`, `PVE_MATCH_RESULT_ACK`) chạy qua đường `ClientController – ServerController (TCP)`, không vẽ thêm đường nối.
 
 ### D3. Biểu đồ tuần tự – Chọn độ khó, chơi với bot và lưu kết quả
 
-**Lifeline:** Player (actor) · MenuFragment · PvELobbyFragment · MainActivity · GameFragment · ResultBottomSheetFragment · PvELobbyViewModel · GameViewModel · ClientController · ServerController · WordleDictionary · GameRecordDao · PlayerDao · PlayerRepository · MatchHistoryRepository · BotPlayer · GuessResult · GameRecord · ServerMatchRecord · PlayerSession
+**Lifeline:** Player (actor) · MenuFragment · PvELobbyFragment · MainActivity · GameFragment · ResultBottomSheetFragment · PvELobbyViewModel · GameViewModel · ClientController · ServerController · WordleDictionary · PlayerDAO · MatchHistoryDAO · BotPlayer · GuessResult · MatchRecord · PlayerSession
 
 *(Cột "Loại mũi tên (công cụ VP)": xem chú thích ở mục C3.)*
 
@@ -1962,66 +1699,52 @@ Các enum `SkillLevel`, `TileStatus`, `GameType` chỉ hiện ở kiểu của t
 |---|---|---|---|---|
 | 63 | GameViewModel ↺ | checkResolution() | Self Message | Kiểm tra ván đã kết thúc chưa (có bên đoán đúng hoặc cả hai hết lượt) |
 | 64 | GameViewModel ↺ | determineWinner() | Self Message | So số lượt rồi thời gian để chọn bên thắng (hoặc hòa) |
-| 65 | GameViewModel ↺ | saveResultAndFinalize() | Self Message | Chốt kết quả ván ở tầng màn chơi: tính điểm ván (thắng 1, hòa 0,5, thua 0), đóng gói GameRecord, nhờ ClientController lưu, tạo dữ liệu cho bảng kết quả |
-| 66 | GameViewModel → GameRecord | gọi | Call Message | Đưa dữ liệu sang lớp GameRecord để đóng gói |
-| 67 | GameRecord ↺ | GameRecord() (syncStatus = PENDING) | Self Message | Đóng gói ván vừa xong thành một bản ghi lịch sử (syncStatus = PENDING) |
-| 68 | GameRecord → GameViewModel | trả về | Reply Message | Trả đối tượng GameRecord vừa đóng gói về GameViewModel |
-| 69 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController lưu ván vừa xong vào máy và cập nhật điểm của người chơi |
-| 70 | ClientController ↺ | saveGameResult() | Self Message | Ghi GameRecord vào tblGameRecord, tính điểm mới, ghi lại tblPlayer, trả Player đã cập nhật (chỉ lo phần lưu trữ trên máy) |
-| 71 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao ghi ván vừa xong vào bảng tblGameRecord |
-| 72 | GameRecordDao ↺ | insertRecord() | Self Message | Ghi ván vừa xong vào bảng tblGameRecord |
-| 73 | GameRecordDao ↺ | getRecordsForPlayer() | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 74 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của insertRecord(), getRecordsForPlayer() về ClientController |
-| 75 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc dòng người chơi theo id trong tblPlayer |
-| 76 | PlayerDao ↺ | getPlayerById() | Self Message | Đọc dòng người chơi theo id trong tblPlayer |
-| 77 | PlayerDao ↺ | updatePlayer() | Self Message | Ghi lại điểm mới của người chơi vào tblPlayer |
-| 78 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getPlayerById(), updatePlayer() về ClientController |
-| 79 | ClientController → GameViewModel | trả về | Reply Message | Trả kết quả của saveGameResult() về GameViewModel |
-| 80 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi kết quả ván PvE lên server để ghi lịch sử và cộng điểm |
-| 81 | ClientController ↺ | sendPveMatchResult() | Self Message | Gửi kết quả ván PvE lên server để ghi lịch sử và cộng điểm |
-| 82 | ClientController → ServerController | gọi (PVE_MATCH_RESULT) | Send Message (TCP) | Gửi kết quả ván PvE lên server |
-| 83 | ServerController ↺ | handlePveMatchResult() | Self Message | Xử lý kết quả ván PvE gửi lên |
-| 84 | ServerController → ServerMatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp ServerMatchRecord để đóng gói |
-| 85 | ServerMatchRecord ↺ | ServerMatchRecord() | Self Message | Đóng gói kết quả trận thành bản ghi lịch sử |
-| 86 | ServerMatchRecord → ServerController | trả về | Reply Message | Trả đối tượng ServerMatchRecord vừa đóng gói về ServerController |
-| 87 | ServerController → MatchHistoryRepository | gọi | Call Message | Nhờ MatchHistoryRepository ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
-| 88 | MatchHistoryRepository ↺ | recordMatch() | Self Message | Ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
-| 89 | MatchHistoryRepository → ServerController | trả về | Reply Message | Trả kết quả của recordMatch() về ServerController |
-| 90 | ServerController → PlayerRepository | gọi | Call Message | Nhờ PlayerRepository cộng điểm PvE cho người chơi theo kết quả ván |
-| 91 | PlayerRepository ↺ | recordPveResult() | Self Message | Cộng điểm PvE cho người chơi theo kết quả ván |
-| 92 | PlayerRepository → ServerController | trả về | Reply Message | Trả kết quả của recordPveResult() về ServerController |
-| 93 | ServerController ↺ | updatePlayerScores() | Self Message | Cập nhật điểm mới vào phiên online của người chơi |
-| 94 | ServerController → PlayerSession | gọi | Call Message | Ghi điểm mới vào phiên online có sẵn trong bộ nhớ (`pvpScore`, `pveScore`, `totalScore`) |
-| 95 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 96 | ServerController → ClientController | trả về (PVE_MATCH_RESULT_ACK) | Reply Message (TCP) | Server xác nhận đã ghi ván PvE (kèm điểm mới) |
-| 97 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 98 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao đánh dấu ván PvE đã được server ghi (SYNCED) |
-| 99 | GameRecordDao ↺ | markRecordSynced() | Self Message | Đánh dấu ván PvE đã được server ghi (SYNCED) |
-| 100 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của markRecordSynced() về ClientController |
-| 101 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của saveResultAndFinalize() về GameFragment |
-| 102 | GameFragment ↺ | showResultSheet() | Self Message | Mở bảng kết quả của ván |
-| 103 | GameFragment → ResultBottomSheetFragment | gọi | Call Message | Mở bảng kết quả |
-| 104 | ResultBottomSheetFragment → Player (actor) | hiển thị | Reply Message | Hiện bảng kết quả: thắng / hòa / thua, từ bí mật, điểm, số lượt, thời gian |
-| 105 | Player (actor) → ResultBottomSheetFragment | click VỀ MENU (btnBackMenu) | Call Message | Người chơi rời bảng kết quả, quay lại màn trước |
-| 106 | ResultBottomSheetFragment → MainActivity | gọi (quay lại màn trước khi vào ván) | Call Message | Nhờ MainActivity quay lại màn trước khi vào ván |
-| 107 | MainActivity → ClientController | gọi | Call Message | Nhờ ClientController báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
-| 108 | ClientController ↺ | setPlayerStatus() | Self Message | Báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
-| 109 | ClientController → ServerController | gọi (SET_PLAYER_STATUS = idle) | Send Message (TCP) | Báo server trạng thái mới của người chơi: idle |
-| 110 | ServerController ↺ | handleSetPlayerStatus() | Self Message | Nhận gói báo trạng thái idle của máy Player |
-| 111 | ServerController ↺ | setPlayerStatus() | Self Message | Ghi trạng thái idle cho người chơi |
-| 112 | ServerController → PlayerSession | gọi (status = idle) | Call Message | Đổi trạng thái trong phiên online có sẵn sang idle |
-| 113 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
-| 114 | MainActivity → PvELobbyFragment | gọi | Call Message | Mở màn chơi với bot |
-| 115 | PvELobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy màn chơi với bot: chọn độ khó, thống kê và lịch sử PvE |
+| 65 | GameViewModel ↺ | saveResultAndFinalize() | Self Message | Chốt kết quả ván ở tầng màn chơi: tính điểm ván rồi nhờ ClientController gửi kết quả lên server; máy không lưu gì |
+| 66 | GameViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi kết quả ván lên server |
+| 67 | ClientController ↺ | sendGameResult() (mode = pve) | Self Message | Gửi kết quả ván PvE lên server; trả false nếu chưa kết nối (khi đó màn chơi báo kết quả không được lưu) |
+| 68 | ClientController → ServerController | gọi (PVE_MATCH_RESULT) | Send Message (TCP) | Gửi kết quả ván PvE lên server |
+| 69 | ClientController → GameViewModel | trả về | Reply Message | Trả kết quả của sendGameResult() (đã gửi được hay chưa) về GameViewModel |
+| 70 | ServerController ↺ | handlePveMatchResult() | Self Message | Xử lý kết quả ván PvE gửi lên |
+| 71 | ServerController → MatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp MatchRecord để đóng gói |
+| 72 | MatchRecord ↺ | MatchRecord() | Self Message | Đóng gói kết quả trận thành bản ghi lịch sử |
+| 73 | MatchRecord → ServerController | trả về | Reply Message | Trả đối tượng MatchRecord vừa đóng gói về ServerController |
+| 74 | ServerController → MatchHistoryDAO | gọi | Call Message | Nhờ MatchHistoryDAO ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
+| 75 | MatchHistoryDAO ↺ | recordMatch() | Self Message | Ghi bản ghi trận vào tblMatchHistory (không cho ghi trùng một trận) |
+| 76 | MatchHistoryDAO → ServerController | trả về | Reply Message | Trả kết quả của recordMatch() về ServerController |
+| 77 | ServerController → PlayerDAO | gọi | Call Message | Nhờ PlayerDAO cộng điểm PvE cho người chơi theo kết quả ván |
+| 78 | PlayerDAO ↺ | recordPveResult() | Self Message | Cộng điểm PvE cho người chơi theo kết quả ván |
+| 79 | PlayerDAO → ServerController | trả về | Reply Message | Trả kết quả của recordPveResult() về ServerController |
+| 80 | ServerController ↺ | updatePlayerScores() | Self Message | Cập nhật điểm mới vào phiên online của người chơi |
+| 81 | ServerController → PlayerSession | gọi | Call Message | Ghi điểm mới vào phiên online có sẵn trong bộ nhớ (`pvpScore`, `pveScore`, `totalScore`) |
+| 82 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 83 | ServerController → ClientController | trả về (PVE_MATCH_RESULT_ACK) | Reply Message (TCP) | Server xác nhận đã ghi ván PvE, kèm điểm mới (PvP, PvE, tổng) |
+| 84 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
+| 85 | ClientController ↺ | setSelfScores() | Self Message | Ghi điểm mới từ gói xác nhận vào người chơi đang đăng nhập trong bộ nhớ |
+| 86 | ClientController ↺ | fetchHistory() | Self Message | Gửi yêu cầu lấy lại lịch sử để màn PvE hiện ván vừa chơi |
+| 87 | ClientController → ServerController | gọi (HISTORY_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu lịch sử đấu của mình |
+| 88 | GameViewModel → GameFragment | trả về | Reply Message | Trả kết quả của saveResultAndFinalize() về GameFragment |
+| 89 | GameFragment ↺ | showResultSheet() | Self Message | Mở bảng kết quả của ván |
+| 90 | GameFragment → ResultBottomSheetFragment | gọi | Call Message | Mở bảng kết quả |
+| 91 | ResultBottomSheetFragment → Player (actor) | hiển thị | Reply Message | Hiện bảng kết quả: thắng / hòa / thua, từ bí mật, điểm, số lượt, thời gian |
+| 92 | Player (actor) → ResultBottomSheetFragment | click VỀ MENU (btnBackMenu) | Call Message | Người chơi rời bảng kết quả, quay lại màn trước |
+| 93 | ResultBottomSheetFragment → MainActivity | gọi (quay lại màn trước khi vào ván) | Call Message | Nhờ MainActivity quay lại màn trước khi vào ván |
+| 94 | MainActivity → ClientController | gọi | Call Message | Nhờ ClientController báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
+| 95 | ClientController ↺ | setPlayerStatus() | Self Message | Báo trạng thái rảnh / bận cho server (chỉ gửi khi trạng thái đổi) |
+| 96 | ClientController → ServerController | gọi (SET_PLAYER_STATUS = idle) | Send Message (TCP) | Báo server trạng thái mới của người chơi: idle |
+| 97 | ServerController ↺ | handleSetPlayerStatus() | Self Message | Nhận gói báo trạng thái idle của máy Player |
+| 98 | ServerController ↺ | setPlayerStatus() | Self Message | Ghi trạng thái idle cho người chơi |
+| 99 | ServerController → PlayerSession | gọi (status = idle) | Call Message | Đổi trạng thái trong phiên online có sẵn sang idle |
+| 100 | PlayerSession → ServerController | trả về | Reply Message | Phiên online đã cập nhật, quay lại ServerController |
+| 101 | MainActivity → PvELobbyFragment | gọi | Call Message | Mở màn chơi với bot |
+| 102 | PvELobbyFragment → Player (actor) | hiển thị | Reply Message | Người chơi thấy màn chơi với bot: chọn độ khó, thống kê và lịch sử PvE |
 
 *Ghi chú (đúng như code chạy):*
 - *Bước 3: khi mở, PvELobbyFragment tải thống kê và lịch sử PvE (không thuộc chức năng cá nhân, không vẽ).*
 - *Bước 14: mỗi lần chuyển màn, MainActivity báo trạng thái cho server (màn chơi → busy, các màn khác → idle); chỉ gửi khi trạng thái đổi.*
-- *Bước 26: `initGame()` còn chạy nền `getSessionPlayer()` (đọc Room).*
-- *Bước 114: khi màn PvE hiện lại, `PvELobbyFragment.onResume()` gọi lại `loadPlayer()` để làm mới thống kê và lịch sử PvE (không vẽ).*
-- *Bước 69–101: việc lưu và gửi chạy nền (coroutine); bảng kết quả hiện ngay khi có `gameResult`, không chờ server trả lời.*
-- *Bước 97: sau khi đánh dấu `SYNCED`, ClientController gửi thêm `HISTORY_REQUEST` để làm mới lịch sử (không vẽ).*
-- *Mất kết nối (ngoại lệ 7a của S3): `sendPveMatchResult()` không gửi, ván giữ `PENDING`; lần kết nối sau `syncPendingPveMatches()` gửi lại, phần server giống các bước trên.*
+- *Bước 26: `initGame()` còn chạy nền `getSessionPlayer()` (lấy người chơi trong bộ nhớ).*
+- *Bước 101: khi màn PvE hiện lại, `PvELobbyFragment.onResume()` gọi lại `loadPlayer()` để làm mới thống kê và lịch sử PvE (không vẽ).*
+- *Bước 69–88: gửi kết quả và nhận xác nhận chạy nền; bảng kết quả hiện ngay khi có `gameResult`, không chờ server trả lời.*
+- *Mất kết nối (ngoại lệ 7a của S3): `sendGameResult()` trả false, không có bước 68 trở đi; màn chơi báo "Chưa kết nối server, kết quả không được lưu."*
 - *Hai loop (lượt của người chơi và lượt của bot) chạy cùng lúc. Trên Visual Paradigm đặt cả hai trong một khung **par** (Combined Fragment, operator `par`), mỗi loop là một operand, ngăn bằng đường nét đứt.*
 
 *Các việc chạy nền của server **không vẽ thành mũi tên** (đúng như code):*
@@ -2048,20 +1771,19 @@ Không vẽ: các màn chơi và hộp thoại (UC-03, UC-04), `LoginFragment`; 
 **Bước 2 – Lớp giao diện.** Bảng xếp hạng kiểu `Table`, số người chơi kiểu `Label`, nút Quay lại kiểu `submit`. Danh sách đang hiện được giữ ở lớp điều khiển (`entries`).
 
 **Bước 3 – DAO và lớp điều khiển.**
-- Lớp điều khiển: `LeaderboardViewModel`, `ClientController` (gửi yêu cầu, nhận gói tin, bảng tạm trên máy) ở client; `ServerController` ở server.
+- Lớp điều khiển: `LeaderboardViewModel`, `ClientController` (gửi yêu cầu, nhận gói tin) ở client; `ServerController` ở server.
 - Hàm `ServerController.getLeaderboard` tương ứng lớp `TKHoclucDAO` của giáo trình: tính thống kê từ dữ liệu. Giáo trình tính bằng câu SQL; ở đây code tính trong Kotlin từ 2 DAO, nên đặt ở lớp Control.
 - DAO:
-  - Lấy mọi người chơi → `PlayerRepository.getAllPlayers`.
-  - Lấy toàn bộ lịch sử để tính thống kê → `MatchHistoryRepository.getAllCompetitiveRecords`.
-  - Lấy người chơi đang đăng nhập trên máy (để đánh dấu dòng của mình) → `PlayerDao.getPlayerById`, `GameRecordDao.getRecordsForPlayer`.
-  - Tính bảng tạm từ dữ liệu trên máy → `ClientController.getLocalLeaderboard`, đọc `PlayerDao.getAllPlayers` và `GameRecordDao.getRecordsForPlayer`.
+  - Lấy mọi người chơi → `PlayerDAO.getAllPlayers`.
+  - Lấy toàn bộ lịch sử để tính thống kê → `MatchHistoryDAO.getAllCompetitiveRecords`.
+  - Client không có DAO: người chơi đang đăng nhập (để đánh dấu dòng của mình) lấy từ bộ nhớ của `ClientController.getSessionPlayer`.
 - Chỉ ghi các phương thức của `ClientController` / `ServerController` mà UC-06 dùng (UC-06 chỉ đọc dữ liệu, không đụng tới người online hay trận đấu).
 
-**Bước 4 – Lớp thực thể liên quan.** `ServerPlayerEntity`, `ServerMatchRecord` (dữ liệu nguồn), `LeaderboardEntryDto`, `LeaderboardEntry` (lớp thống kê, giống `TKLoaihocluc` của giáo trình), `Player` (để đánh dấu dòng của mình), `GameRecord` (các ván trên máy, đóng gói kèm `Player` và dùng để tính bảng tạm).
+**Bước 4 – Lớp thực thể liên quan.** `Player`, `MatchRecord` (dữ liệu nguồn), `LeaderboardEntry` (lớp thống kê, giống `TKLoaihocluc` của giáo trình). Cả ba nằm trong module chung `:shared`.
 
 **Thiết kế động.**
 - UC-06 chỉ có một chức năng (xem bảng xếp hạng) nên vẽ **một** biểu đồ tuần tự.
-- Khối opt: bảng tạm tính từ Room, hiện trước trong lúc chờ server (ngoại lệ 2a).
+- Bảng xếp hạng chỉ do server tính; máy không có bảng tạm.
 
 ### E1. Giao diện
 
@@ -2120,35 +1842,13 @@ loadLeaderboard()
 **ClientController (Control – client)**
 ```
 getSessionPlayer() : Player
-connectSession(player : Player)
 fetchLeaderboard()
 handleIncomingMessage(msg : Message)
-getLocalLeaderboard(currentUserId : String) : List<LeaderboardEntry>
 ```
 
 **DAO (truy cập dữ liệu)**
 
-**DAO (DAO – lớp cha của các DAO Room, `data/local/DAO.kt`)**
-```
-con : RoomDatabase
-```
-Phương thức:
-```
-DAO(con : RoomDatabase)
-```
-
-**PlayerDao (DAO – Room)**
-```
-getAllPlayers() : List<PlayerEntity>
-getPlayerById(id : String) : PlayerEntity
-```
-
-**GameRecordDao (DAO – Room)**
-```
-getRecordsForPlayer(playerId : String) : List<GameRecord>
-```
-
-**Entity (client):** LeaderboardEntry · Player · GameRecord
+**Entity (dùng chung, module `:shared` – vẽ trong package `shared`):** LeaderboardEntry · Player · MatchRecord
 
 #### Package `server`
 
@@ -2157,7 +1857,7 @@ getRecordsForPlayer(playerId : String) : List<GameRecord>
 **ServerController (Control – server)**
 ```
 handleLeaderboardRequest(connection : ClientConnection)
-getLeaderboard(currentUserId : String) : List<LeaderboardEntryDto>
+getLeaderboard(currentUserId : String) : List<LeaderboardEntry>
 ```
 
 **DAO (truy cập dữ liệu)**
@@ -2171,53 +1871,38 @@ Phương thức:
 DAO()
 ```
 
-**PlayerRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedPlayerRepository`)**
+**PlayerDAO (DAO – kế thừa `DAO`, truy vấn bảng `tblPlayer`)**
 ```
-getAllPlayers() : List<ServerPlayerEntity>
-```
-
-**ExposedPlayerRepository (DAO – kế thừa `DAO`, cài đặt `PlayerRepository`)**
-Phương thức:
-```
-ExposedPlayerRepository()
-```
-*(Các hàm của `PlayerRepository` được cài đặt ở đây, không ghi lại; xem đường kế thừa.)*
-
-**MatchHistoryRepository (DAO – interface: khai báo các hàm; lớp cài đặt `ExposedMatchHistoryRepository`)**
-```
-getAllCompetitiveRecords() : List<ServerMatchRecord>
+PlayerDAO()
+getAllPlayers() : List<Player>
 ```
 
-**ExposedMatchHistoryRepository (DAO – kế thừa `DAO`, cài đặt `MatchHistoryRepository`)**
-Phương thức:
+**MatchHistoryDAO (DAO – kế thừa `DAO`, truy vấn bảng `tblMatchHistory`)**
 ```
-ExposedMatchHistoryRepository()
+MatchHistoryDAO()
+getAllCompetitiveRecords() : List<MatchRecord>
 ```
-*(Các hàm của `MatchHistoryRepository` được cài đặt ở đây, không ghi lại; xem đường kế thừa.)*
 
-**Entity (server):** ServerPlayerEntity · ServerMatchRecord · LeaderboardEntryDto
 
-> **Kế thừa (generalization, nét liền, tam giác rỗng ở lớp cha).** Có hai lớp cùng tên `DAO`, mỗi package một lớp; ghi `client::DAO`, `server::DAO` (cách ghi tên lớp kèm package của UML) để phân biệt:
-> - Package `client`: `PlayerDao —▷ client::DAO`, `GameRecordDao —▷ client::DAO`.
-> - Package `server`: `ExposedPlayerRepository —▷ server::DAO`, `ExposedMatchHistoryRepository —▷ server::DAO`; `ExposedPlayerRepository —▷ PlayerRepository`, `ExposedMatchHistoryRepository —▷ MatchHistoryRepository` (trong code là Kotlin interface; vẽ thành generalization như quy ước giáo trình).
+> **Kế thừa (generalization, nét liền, tam giác rỗng ở lớp cha).** Chỉ server có lớp `DAO` (client không có CSDL); trong phần chữ ghi `server::DAO` cho rõ package:
+> - Package `server`: `PlayerDAO —▷ server::DAO`, `MatchHistoryDAO —▷ server::DAO`, giống `KihocDAO —▷ DAO` của giáo trình.
 >
-> Trên Visual Paradigm, mỗi lớp `DAO` nằm trong package của nó nên trên hình chỉ cần ghi tên `DAO`; mũi tên kế thừa không bao giờ đi qua ranh giới hai package. Lớp `DAO` giữ kết nối `con` giống lớp `DAO` có `con : Connection` của giáo trình: server lấy kết nối do `DatabaseFactory.init()` mở, client nhận `AppDatabase` từ Room. `ServerController` chỉ gọi interface (`PlayerRepository`, `MatchHistoryRepository`), nên đường nối Control – DAO và lifeline trong biểu đồ tuần tự dùng tên interface; lớp `Exposed…` là phần cài đặt thật, có cùng các phương thức.
+> Lớp `DAO` giữ kết nối `con` giống lớp `DAO` có `con : Connection` của giáo trình: kết nối do `DatabaseFactory.init()` mở.
 
 **Đường nối**
 
 | Nhóm | Các cặp |
 |---|---|
-| DAO – DAO (kế thừa, client) | `PlayerDao` —▷ `client::DAO` · `GameRecordDao` —▷ `client::DAO` |
-| DAO – DAO (kế thừa, server) | `ExposedPlayerRepository` —▷ `server::DAO` · `ExposedMatchHistoryRepository` —▷ `server::DAO` · `ExposedPlayerRepository` —▷ `PlayerRepository` · `ExposedMatchHistoryRepository` —▷ `MatchHistoryRepository` |
+| DAO – DAO (kế thừa, server) | `PlayerDAO` —▷ `server::DAO` · `MatchHistoryDAO` —▷ `server::DAO` |
 | View – View | MenuFragment – LeaderboardFragment · LeaderboardFragment – LeaderboardAdapter |
 | View – Control | LeaderboardFragment – LeaderboardViewModel |
-| Control – Control / DAO | LeaderboardViewModel – ClientController · ClientController – ServerController (TCP) · ClientController – PlayerDao · ClientController – GameRecordDao · ServerController – PlayerRepository · ServerController – MatchHistoryRepository |
-| Control/DAO – Entity | PlayerRepository – ServerPlayerEntity · MatchHistoryRepository – ServerMatchRecord · ServerController – LeaderboardEntryDto · ClientController – LeaderboardEntry · ClientController – GameRecord · ClientController – Player · PlayerDao – PlayerEntity · GameRecordDao – GameRecord · LeaderboardViewModel – Player |
-| Entity – Entity | ServerMatchRecord ◇— ServerPlayerEntity (playerId) · LeaderboardEntryDto ◇— ServerPlayerEntity (id) · LeaderboardEntry ◇— Player (id) · Player ◇— GameRecord (gameHistory) |
+| Control – Control / DAO | LeaderboardViewModel – ClientController · ClientController – ServerController (TCP) · ServerController – PlayerDAO · ServerController – MatchHistoryDAO |
+| Control/DAO – Entity | PlayerDAO – Player · MatchHistoryDAO – MatchRecord · ServerController – LeaderboardEntry · ClientController – LeaderboardEntry · ClientController – Player · LeaderboardViewModel – Player |
+| Entity – Entity | MatchRecord ◇— Player (playerId) · LeaderboardEntry ◇— Player (id) |
 
 ### E3. Biểu đồ tuần tự – Xem bảng xếp hạng
 
-**Lifeline:** Player (actor) · MenuFragment · LeaderboardFragment · LeaderboardAdapter · LeaderboardViewModel · ClientController · ServerController · GameRecordDao · PlayerDao · PlayerRepository · MatchHistoryRepository · Player · ServerPlayerEntity · ServerMatchRecord · LeaderboardEntryDto · LeaderboardEntry
+**Lifeline:** Player (actor) · MenuFragment · LeaderboardFragment · LeaderboardAdapter · LeaderboardViewModel · ClientController · ServerController · PlayerDAO · MatchHistoryDAO · Player · MatchRecord · LeaderboardEntry
 
 *(Cột "Loại mũi tên (công cụ VP)": xem chú thích ở mục C3.)*
 
@@ -2225,83 +1910,50 @@ ExposedMatchHistoryRepository()
 |---|---|---|---|---|
 | 1 | Player (actor) → MenuFragment | click BXH (btnLeaderboard) | Call Message | Người chơi mở bảng xếp hạng |
 | 2 | MenuFragment → LeaderboardFragment | gọi | Call Message | Mở màn bảng xếp hạng |
-| 3 | LeaderboardFragment → LeaderboardViewModel | gọi | Call Message | Nhờ LeaderboardViewModel tải bảng xếp hạng: bảng tạm trên máy trước, bảng server sau |
-| 4 | LeaderboardViewModel ↺ | loadLeaderboard() | Self Message | Tải bảng xếp hạng: bảng tạm trên máy trước, bảng server sau |
-| 5 | LeaderboardViewModel → ClientController | gọi | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 6 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 7 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc dòng người chơi theo id trong tblPlayer |
-| 8 | PlayerDao ↺ | getPlayerById() | Self Message | Đọc dòng người chơi theo id trong tblPlayer |
-| 9 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getPlayerById() về ClientController |
-| 10 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 11 | GameRecordDao ↺ | getRecordsForPlayer() | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 12 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của getRecordsForPlayer() về ClientController |
-| 13 | ClientController → Player | gọi | Call Message | Đưa dữ liệu sang lớp Player để đóng gói |
-| 14 | Player ↺ | Player() | Self Message | Đóng gói thông tin người chơi và lịch sử ván thành đối tượng Player |
-| 15 | Player → ClientController | trả về | Reply Message | Trả đối tượng Player vừa đóng gói về ClientController |
-| 16 | ClientController → LeaderboardViewModel | trả về | Reply Message | Trả kết quả của getSessionPlayer() về LeaderboardViewModel |
-| 17 | LeaderboardViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi yêu cầu lấy bảng xếp hạng từ server |
-| 18 | ClientController ↺ | fetchLeaderboard() | Self Message | Gửi yêu cầu lấy bảng xếp hạng từ server |
-| 19 | ClientController → ServerController | gọi (LEADERBOARD_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu bảng xếp hạng |
+| 3 | LeaderboardFragment → LeaderboardViewModel | gọi | Call Message | Nhờ LeaderboardViewModel tải bảng xếp hạng từ server |
+| 4 | LeaderboardViewModel ↺ | loadLeaderboard() | Self Message | Yêu cầu server gửi bảng xếp hạng |
+| 5 | LeaderboardViewModel → ClientController | gọi | Call Message | Nhờ ClientController gửi yêu cầu bảng xếp hạng lên server |
+| 6 | ClientController ↺ | fetchLeaderboard() | Self Message | Gửi yêu cầu lấy bảng xếp hạng từ server |
+| 7 | ClientController → ServerController | gọi (LEADERBOARD_REQUEST) | Send Message (TCP) | Gửi lên server yêu cầu bảng xếp hạng |
 
-**opt** [chưa có dữ liệu server – luôn đúng ở lần mở màn đầu tiên]: hiện bảng tạm tính trên máy
+Server xử lý yêu cầu ở bước 7:
 
 | # | Từ → Tới | Nhãn | Loại mũi tên (công cụ VP) | Ý nghĩa |
 |---|---|---|---|---|
-| 20 | LeaderboardViewModel → ClientController | gọi | Call Message | Nhờ ClientController tính bảng xếp hạng tạm từ dữ liệu trên máy |
-| 21 | ClientController ↺ | getLocalLeaderboard() | Self Message | Tính bảng xếp hạng tạm từ dữ liệu trên máy |
-| 22 | ClientController → PlayerDao | gọi | Call Message | Nhờ PlayerDao đọc mọi người chơi trong tblPlayer trên máy |
-| 23 | PlayerDao ↺ | getAllPlayers() | Self Message | Đọc mọi người chơi trong tblPlayer trên máy |
-| 24 | PlayerDao → ClientController | trả về | Reply Message | Trả kết quả của getAllPlayers() về ClientController |
-| 25 | ClientController → GameRecordDao | gọi | Call Message | Nhờ GameRecordDao đọc mọi ván của người chơi trong bảng tblGameRecord trên máy |
-| 26 | GameRecordDao ↺ | getRecordsForPlayer() (từng người) | Self Message | Đọc mọi ván của người chơi trong bảng tblGameRecord trên máy (từng người) |
-| 27 | GameRecordDao → ClientController | trả về | Reply Message | Trả kết quả của getRecordsForPlayer() về ClientController |
-| 28 | ClientController → LeaderboardEntry | gọi | Call Message | Đưa dữ liệu sang lớp LeaderboardEntry để đóng gói |
-| 29 | LeaderboardEntry ↺ | LeaderboardEntry() | Self Message | Đóng gói mỗi dòng xếp hạng thành đối tượng trên máy |
-| 30 | LeaderboardEntry → ClientController | trả về | Reply Message | Trả đối tượng LeaderboardEntry vừa đóng gói về ClientController |
-| 31 | ClientController → LeaderboardViewModel | trả về | Reply Message | Trả kết quả của getLocalLeaderboard() về LeaderboardViewModel |
-| 32 | LeaderboardViewModel → LeaderboardFragment | trả về | Reply Message | Trả kết quả của loadLeaderboard() về LeaderboardFragment |
-| 33 | LeaderboardFragment → LeaderboardAdapter | gọi | Call Message | Mở bảng các dòng xếp hạng |
-| 34 | LeaderboardAdapter ↺ | submitList() | Self Message | Đưa danh sách dòng xếp hạng vào bảng để vẽ |
-| 35 | LeaderboardFragment → Player (actor) | hiển thị (bảng tạm) | Reply Message | Hiện tạm bảng xếp hạng tính trên máy trong lúc chờ server |
-
-**end opt**. Server xử lý yêu cầu ở bước 19:
-
-| # | Từ → Tới | Nhãn | Loại mũi tên (công cụ VP) | Ý nghĩa |
-|---|---|---|---|---|
-| 36 | ServerController ↺ | handleLeaderboardRequest() | Self Message | Xử lý yêu cầu bảng xếp hạng |
-| 37 | ServerController ↺ | getLeaderboard() | Self Message | Tính bảng xếp hạng từ danh sách người chơi và lịch sử đấu |
-| 38 | ServerController → PlayerRepository | gọi | Call Message | Nhờ PlayerRepository đọc mọi người chơi trong tblPlayer của server |
-| 39 | PlayerRepository ↺ | getAllPlayers() | Self Message | Đọc mọi người chơi trong tblPlayer của server |
-| 40 | PlayerRepository → ServerPlayerEntity | gọi | Call Message | Đưa dữ liệu sang lớp ServerPlayerEntity để đóng gói |
-| 41 | ServerPlayerEntity ↺ | ServerPlayerEntity() | Self Message | Đóng gói mỗi dòng tblPlayer thành đối tượng người chơi |
-| 42 | ServerPlayerEntity → PlayerRepository | trả về | Reply Message | Trả đối tượng ServerPlayerEntity vừa đóng gói về PlayerRepository |
-| 43 | PlayerRepository → ServerController | trả về | Reply Message | Trả kết quả của getAllPlayers() về ServerController |
-| 44 | ServerController → MatchHistoryRepository | gọi | Call Message | Nhờ MatchHistoryRepository đọc toàn bộ lịch sử trong tblMatchHistory để tính thống kê |
-| 45 | MatchHistoryRepository ↺ | getAllCompetitiveRecords() | Self Message | Đọc toàn bộ lịch sử trong tblMatchHistory để tính thống kê |
-| 46 | MatchHistoryRepository → ServerMatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp ServerMatchRecord để đóng gói |
-| 47 | ServerMatchRecord ↺ | ServerMatchRecord() | Self Message | Đóng gói mỗi dòng tblMatchHistory thành đối tượng ServerMatchRecord |
-| 48 | ServerMatchRecord → MatchHistoryRepository | trả về | Reply Message | Trả đối tượng ServerMatchRecord vừa đóng gói về MatchHistoryRepository |
-| 49 | MatchHistoryRepository → ServerController | trả về | Reply Message | Trả kết quả của getAllCompetitiveRecords() về ServerController |
-| 50 | ServerController → LeaderboardEntryDto | gọi | Call Message | Đưa dữ liệu sang lớp LeaderboardEntryDto để đóng gói |
-| 51 | LeaderboardEntryDto ↺ | LeaderboardEntryDto() | Self Message | Đóng gói thống kê của từng người thành một dòng bảng xếp hạng |
-| 52 | LeaderboardEntryDto → ServerController | trả về | Reply Message | Trả đối tượng LeaderboardEntryDto vừa đóng gói về ServerController |
-| 53 | ServerController → ClientController | trả về (LEADERBOARD_RESPONSE) | Reply Message (TCP) | Server gửi về bảng xếp hạng |
-| 54 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
-| 55 | ClientController → LeaderboardEntry | gọi | Call Message | Đưa dữ liệu sang lớp LeaderboardEntry để đóng gói |
-| 56 | LeaderboardEntry ↺ | LeaderboardEntry() | Self Message | Đóng gói mỗi dòng xếp hạng thành đối tượng trên máy |
-| 57 | LeaderboardEntry → ClientController | trả về | Reply Message | Trả đối tượng LeaderboardEntry vừa đóng gói về ClientController |
-| 58 | ClientController → LeaderboardViewModel | trả về | Reply Message | Chuyển dữ liệu của gói LEADERBOARD_RESPONSE về LeaderboardViewModel |
-| 59 | LeaderboardViewModel → ClientController | gọi (để đánh dấu dòng của mình) | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy (để đánh dấu dòng của mình) |
-| 60 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập (id lưu trong phiên) từ CSDL trên máy |
-| 61 | ClientController → LeaderboardViewModel | trả về | Reply Message | Trả kết quả của getSessionPlayer() về LeaderboardViewModel |
-| 62 | LeaderboardViewModel → LeaderboardFragment | trả về | Reply Message | Trả kết quả của loadLeaderboard() về LeaderboardFragment |
-| 63 | LeaderboardFragment → LeaderboardAdapter | gọi | Call Message | Mở bảng các dòng xếp hạng |
-| 64 | LeaderboardAdapter ↺ | submitList() | Self Message | Đưa danh sách dòng xếp hạng vào bảng để vẽ |
-| 65 | LeaderboardFragment → Player (actor) | hiển thị (bảng của server, thay bảng tạm) | Reply Message | Thay bảng tạm bằng bảng xếp hạng của server |
+| 8 | ServerController ↺ | handleLeaderboardRequest() | Self Message | Xử lý yêu cầu bảng xếp hạng |
+| 9 | ServerController ↺ | getLeaderboard() | Self Message | Tính bảng xếp hạng từ danh sách người chơi và lịch sử đấu |
+| 10 | ServerController → PlayerDAO | gọi | Call Message | Nhờ PlayerDAO đọc mọi người chơi trong tblPlayer của server |
+| 11 | PlayerDAO ↺ | getAllPlayers() | Self Message | Đọc mọi người chơi trong tblPlayer của server |
+| 12 | PlayerDAO → Player | gọi | Call Message | Đưa dữ liệu sang lớp Player để đóng gói |
+| 13 | Player ↺ | Player() | Self Message | Đóng gói mỗi dòng tblPlayer thành đối tượng người chơi |
+| 14 | Player → PlayerDAO | trả về | Reply Message | Trả đối tượng Player vừa đóng gói về PlayerDAO |
+| 15 | PlayerDAO → ServerController | trả về | Reply Message | Trả kết quả của getAllPlayers() về ServerController |
+| 16 | ServerController → MatchHistoryDAO | gọi | Call Message | Nhờ MatchHistoryDAO đọc toàn bộ lịch sử trong tblMatchHistory để tính thống kê |
+| 17 | MatchHistoryDAO ↺ | getAllCompetitiveRecords() | Self Message | Đọc toàn bộ lịch sử trong tblMatchHistory để tính thống kê |
+| 18 | MatchHistoryDAO → MatchRecord | gọi | Call Message | Đưa dữ liệu sang lớp MatchRecord để đóng gói |
+| 19 | MatchRecord ↺ | MatchRecord() | Self Message | Đóng gói mỗi dòng tblMatchHistory thành đối tượng MatchRecord |
+| 20 | MatchRecord → MatchHistoryDAO | trả về | Reply Message | Trả đối tượng MatchRecord vừa đóng gói về MatchHistoryDAO |
+| 21 | MatchHistoryDAO → ServerController | trả về | Reply Message | Trả kết quả của getAllCompetitiveRecords() về ServerController |
+| 22 | ServerController → LeaderboardEntry | gọi | Call Message | Đưa dữ liệu sang lớp LeaderboardEntry để đóng gói |
+| 23 | LeaderboardEntry ↺ | LeaderboardEntry() | Self Message | Đóng gói thống kê của từng người thành một dòng bảng xếp hạng |
+| 24 | LeaderboardEntry → ServerController | trả về | Reply Message | Trả đối tượng LeaderboardEntry vừa đóng gói về ServerController |
+| 25 | ServerController → ClientController | trả về (LEADERBOARD_RESPONSE) | Reply Message (TCP) | Server gửi về bảng xếp hạng |
+| 26 | ClientController ↺ | handleIncomingMessage() | Self Message | Đọc gói tin JSON server gửi về và chuyển tới nơi xử lý |
+| 27 | ClientController → LeaderboardEntry | gọi | Call Message | Đưa dữ liệu sang lớp LeaderboardEntry để đóng gói |
+| 28 | LeaderboardEntry ↺ | LeaderboardEntry() | Self Message | Giải mã gói tin thành các đối tượng LeaderboardEntry |
+| 29 | LeaderboardEntry → ClientController | trả về | Reply Message | Trả đối tượng LeaderboardEntry vừa đóng gói về ClientController |
+| 30 | ClientController → LeaderboardViewModel | trả về | Reply Message | Chuyển dữ liệu của gói LEADERBOARD_RESPONSE về LeaderboardViewModel |
+| 31 | LeaderboardViewModel → ClientController | gọi (để đánh dấu dòng của mình) | Call Message | Nhờ ClientController lấy người chơi đang đăng nhập (giữ trong bộ nhớ) (để đánh dấu dòng của mình) |
+| 32 | ClientController ↺ | getSessionPlayer() | Self Message | Lấy người chơi đang đăng nhập trong bộ nhớ (không đọc CSDL) |
+| 33 | ClientController → LeaderboardViewModel | trả về | Reply Message | Trả kết quả của getSessionPlayer() về LeaderboardViewModel |
+| 34 | LeaderboardViewModel → LeaderboardFragment | trả về | Reply Message | Trả kết quả của loadLeaderboard() về LeaderboardFragment |
+| 35 | LeaderboardFragment → LeaderboardAdapter | gọi | Call Message | Mở bảng các dòng xếp hạng |
+| 36 | LeaderboardAdapter ↺ | submitList() | Self Message | Đưa danh sách dòng xếp hạng vào bảng để vẽ |
+| 37 | LeaderboardFragment → Player (actor) | hiển thị (bảng xếp hạng) | Reply Message | Người chơi thấy bảng xếp hạng do server tính, dòng của mình được tô màu |
 
 *Ghi chú (đúng như code chạy):*
-- *Bước 60: `getSessionPlayer()` đọc Room giống bước 6–15; vẽ gọn một mũi tên.*
-- *Mất kết nối (ngoại lệ 2a của S4): server không trả lời, màn giữ bảng tạm của khối opt.*
+- *Bước 32: `getSessionPlayer()` lấy người chơi đang đăng nhập trong bộ nhớ của ClientController.*
+- *Mất kết nối (ngoại lệ 2a của S4): server không trả lời nên bảng chưa có dữ liệu; mở lại màn thì yêu cầu được gửi lại.*
 
 ---
 
@@ -2310,8 +1962,8 @@ ExposedMatchHistoryRepository()
 | Mục | Câu hỏi | Kết quả | Ở đâu trong tài liệu |
 |---|---|---|---|
 | 2 | Từng mô-đun được mô tả? | Y | Mỗi UC có giao diện, biểu đồ lớp, biểu đồ tuần tự (C, D, E) |
-| 3 | Mọi điều kiện ngoại lệ đã được xử lý? | Y | Ngoại lệ liệt kê ở S2–S4; nhánh **alt** trong biểu đồ tuần tự (ví dụ từ chối lời mời ở C3; khối opt bảng tạm khi chưa có dữ liệu server ở E3) |
-| 4 | Thiết kế phù hợp hướng đối tượng? | Y | Tách View / Control / DAO / Entity; DAO server dạng interface có lớp cài đặt |
+| 3 | Mọi điều kiện ngoại lệ đã được xử lý? | Y | Ngoại lệ liệt kê ở S2–S4; nhánh **alt** trong biểu đồ tuần tự (ví dụ từ chối lời mời ở C3) và ghi chú dưới mỗi biểu đồ (mất kết nối, hết giờ) |
+| 4 | Thiết kế phù hợp hướng đối tượng? | Y | Tách View / Control / DAO / Entity; mỗi DAO server kế thừa lớp cha `DAO` như giáo trình |
 | 9 | Các mô-đun độc lập nhau? | Y | Client và server chỉ trao đổi qua gói tin JSON trên TCP. Mỗi phía có đúng một lớp điều khiển chung (`ClientController`, `ServerController`); View / ViewModel không gọi thẳng socket hay DAO |
 | 10 | Bố cục màn hình giống mô tả trong đặc tả? | Y | C1, D1, E1 lấy từ file layout, khớp các bước trong S2–S4 |
 | 12 | Thông báo lỗi đã được xác định? | Y | Các câu thông báo trong S2–S4 lấy đúng chuỗi trong code |
@@ -2329,9 +1981,9 @@ Giáo trình làm ví dụ một **trang web chạy trên một máy, một CSDL
 
 | # | Câu hỏi | Đang làm | Nếu thầy / cô nói khác |
 |---|---|---|---|
-| 1 | Phần **thiết kế lớp thực thể** và **thiết kế CSDL** (làm chung 1 lần) có cần cả phía server lẫn phía client không? Yêu cầu chỉ ghi "client và server" ở biểu đồ lớp chi tiết. | Vẽ cả hai, chia 2 package `server/model` và `app/.../data/model` (mục A). | Chỉ vẽ client: bỏ 7 lớp server ở A, và các lớp server trong biểu đồ chi tiết C, D, E không được ghi là Entity nữa. Chỉ vẽ server: bỏ `Player`, `GameRecord`, `OnlinePlayer`, `BotPlayer`, `GameOpponent`, `LeaderboardEntry`. |
-| 2 | App có **2 CSDL**: H2 trên server (dữ liệu chính của mọi người chơi) và Room trên điện thoại (bản lưu tạm của người đang đăng nhập). Phần thiết kế CSDL vẽ cái nào? | Vẽ CSDL server làm chính (B1); Room ghi ngắn là bản lưu tạm (B2). | Vẽ cả hai thành 2 biểu đồ, hoặc chỉ vẽ một cái. |
-| 3 | Có các **cặp lớp cùng nghĩa** ở hai phía: `Player` / `ServerPlayerEntity`, `GameRecord` / `ServerMatchRecord`, `LeaderboardEntry` / `LeaderboardEntryDto`. Vẽ cả hai hay chỉ một? | Vẽ cả hai, vì đúng là 2 lớp khác nhau trong 2 chương trình. | Chỉ vẽ một: phải ghi chú lớp còn lại là "bản sao", hoặc gộp code thành module dùng chung (thay đổi lớn). |
+| 1 | Phần **thiết kế lớp thực thể** và **thiết kế CSDL** có cần cả phía server lẫn phía client không? | **Đã chốt với thầy:** thực thể dùng chung một bản (module `:shared`), CSDL chỉ có ở server (mục A, B). | – |
+| 2 | Client có được giữ CSDL riêng không? | **Đã chốt với thầy:** không; server lưu toàn bộ dữ liệu, client không có CSDL (mục B2). | – |
+| 3 | Có được để một lớp thực thể có cả ở server và client không? | **Đã chốt với thầy:** không; mỗi lớp thực thể chỉ một bản, nằm trong module chung `:shared` (mục A). | – |
 | 4 | Các lớp **chỉ sống trong RAM của server khi đang chơi** (`MatchSession`, `PlayerMatchState`, `PendingInvitation`, `PlayerSession`) có được coi là lớp thực thể không? Checklist chương 6 (mục 14) hỏi "mỗi thực thể có thành một bảng không". | Có, vì chúng là danh từ của bài toán (trận đấu, lời mời…) theo mục 3.2.2; ở B3 / B4 giải thích vì sao không có bảng. | Không coi là thực thể: chuyển chúng sang nhóm "lớp phụ trợ" như `GuessResult`. Hoặc phải lưu trận đấu vào CSDL (thêm bảng trận đấu, thay đổi lớn). |
 | 5 | Giáo trình chỉ có 3 tầng **View – DAO – Entity** (trang JSP gọi thẳng DAO). App có thêm **lớp điều khiển** (các ViewModel và `ClientController` ở client; `ServerController` ở server). Vẽ như vậy có được không? | Có vẽ lớp điều khiển, ghi rõ (Control), dựa theo Bảng 1.3 của giáo trình. | Nếu chỉ được 3 tầng: phải ghép lớp điều khiển vào View hoặc DAO trên biểu đồ (không còn khớp code). |
 | 6 | **Mũi tên giữa client và server** (qua TCP) vẽ thế nào? | Vẽ thẳng `ClientController` → `ServerController`, ghi tên gói tin trong ngoặc, ví dụ "gọi (SEND_INVITE)". Biểu đồ lớp chỉ có 1 đường nối "TCP". | Vẽ chi tiết hơn: thêm `TcpSocketClient`, `ClientConnection` và các bước ghi / đọc socket. |
@@ -2343,10 +1995,10 @@ Giáo trình làm ví dụ một **trang web chạy trên một máy, một CSDL
 |---|---|---|---|
 | 8 | Biểu đồ tuần tự dài (UC-03 có 183 thông điệp, 28 lifeline). Vẽ **1 hình** cho mỗi chức năng có được không, hay phải tách theo giai đoạn? | 1 hình cho UC-03, 1 hình cho UC-04; 1 hình cho UC-06 (xem bảng xếp hạng). | Tách UC-03, UC-04 thành 2 hình theo giai đoạn (vào trận / kết thúc trận). |
 | 9 | Có cần vẽ **biểu đồ hoạt động** (bước 1 của mục 4.3.2) không? Yêu cầu chỉ ghi biểu đồ tuần tự. | Không vẽ. | Vẽ thêm 1 biểu đồ hoạt động cho mỗi chức năng. |
-| 10 | Kotlin `interface` (`GameOpponent`, `PlayerRepository`, `MatchHistoryRepository`) vẽ **generalization** (nét liền) hay **realization** (nét đứt)? | Generalization, giống Hình 4.1 và 4.4. | Đổi sang realization. |
-| 11 | **Lớp thống kê**: giáo trình cho lớp thống kê kế thừa thực thể (`TKSinhvien —▷ SinhvienKhoa`). Code để `LeaderboardEntryDto` giữ `id` người chơi. Vẽ aggregation như code có được không? | Aggregation theo code, có ghi chú (mục A). | Vẽ generalization (không còn khớp code), hoặc sửa code cho lớp thống kê kế thừa. |
+| 10 | Kotlin `interface` (`GameOpponent`) vẽ **generalization** (nét liền) hay **realization** (nét đứt)? | Generalization, giống Hình 4.1 và 4.4. | Đổi sang realization. |
+| 11 | **Lớp thống kê**: giáo trình cho lớp thống kê kế thừa thực thể (`TKSinhvien —▷ SinhvienKhoa`). Code để `LeaderboardEntry` giữ `id` người chơi. Vẽ aggregation như code có được không? | Aggregation theo code, có ghi chú (mục A). | Vẽ generalization (không còn khớp code), hoặc sửa code cho lớp thống kê kế thừa. |
 | 12 | **Thuộc tính dẫn xuất** (`totalScore`, `score`, `date`): giữ ở lớp thực thể, bỏ ở bảng (giống `diemTBM`). Đúng chưa? | Giữ ở lớp, bỏ ở bảng; có thể đánh dấu `/totalScore`. | Bỏ luôn ở lớp thực thể. |
-| 13 | Thuộc tính kiểu danh sách viết `List<GameRecord>` (Kotlin) hay `GameRecord[]` (như giáo trình)? | `List<…>` cho đúng code. | Đổi sang `X[]`. |
+| 13 | Thuộc tính kiểu danh sách viết `List<String>` (Kotlin) hay `String[]` (như giáo trình)? | `List<…>` cho đúng code. | Đổi sang `X[]`. |
 | 14 | Lớp **View có phương thức** (Fragment có hàm, trang JSP thì không). Có được ghi phương thức ở lớp View không? | Chỉ ghi phương thức mà biểu đồ tuần tự cần tự gọi. | Bỏ hết phương thức ở lớp View, sửa các mũi tên tự gọi tương ứng. |
 | 15 | Tên bảng đã đổi sang `tblPlayer`, `tblMatchHistory`; **tên cột** vẫn kiểu `player_id`, `pvp_score`. Có cần đổi tên cột theo kiểu giáo trình (`tblPlayerid`, …) không? | Giữ tên cột hiện tại. | Đổi tên cột trong code và CSDL (cần migration). |
 | 16 | **Thứ tự trình bày** trong báo cáo: Đặc tả → CSDL → Lớp thực thể → từng chức năng. Hay Lớp thực thể trước CSDL như giáo trình (4.1 rồi 4.2)? | Theo thứ tự yêu cầu của thầy: Đặc tả → CSDL → Lớp thực thể. | Đổi chỗ B và A. |
@@ -2365,7 +2017,7 @@ Ví dụ cho bước 1–10 của E3:
 7. Hàm fetchLeaderboard() gửi gói tin LEADERBOARD_REQUEST tới lớp ServerController.
 8. Lớp ServerController gọi hàm handleLeaderboardRequest().
 9. Hàm handleLeaderboardRequest() gọi hàm getLeaderboard() của chính lớp ServerController.
-10. Hàm getLeaderboard() gọi lớp PlayerRepository.
+10. Hàm getLeaderboard() gọi lớp PlayerDAO.
 
 Các bước sau viết tiếp theo đúng mẫu đó, mỗi mũi tên một câu.
 
